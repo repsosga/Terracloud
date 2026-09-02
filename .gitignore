@@ -1,0 +1,20 @@
+# State files
+*.tfstate.*
+*.tfstate
+
+# Plan files
+*.tfplan
+
+# Provider/module cache
+.terraform/
+
+# Variable files
+*.tfvars
+*.tfvars.json
+
+# Crash logs
+crash.log
+*.log
+
+# Environment variable files
+.env.*
