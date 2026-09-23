@@ -38,4 +38,8 @@ jobs:
         run: terraform validate
       - name: Terraform plan
         working-directory: environments/dev
-        run: terraform plan
+        run: terraform plan -out=tfplan
+      - name: Terraform apply
+        if: github.ref == 'refs/heads/main'
+        working-directory: environments/dev
+        run: terraform apply -auto-approve tfplan
