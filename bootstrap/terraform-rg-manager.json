@@ -1,0 +1,17 @@
+{
+    "Name": "TerraCloud Terraform RG Manager",
+    "IsCustom": true,
+    "Description": "Manage TerraCloud resource groups for Terraform CI",
+    "Actions": [
+        "Microsoft.Resources/subscriptions/resourceGroups/read",
+        "Microsoft.Resources/subscriptions/resourceGroups/write",
+        "Microsoft.Resources/subscriptions/resourceGroups/delete",
+        "Microsoft.Resources/subscriptions/read"
+    ],
+    "NotActions": [],
+    "DataActions": [],
+    "NotDataActions": [],
+    "AssignableScopes": [
+        "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d"
+    ]
+}
