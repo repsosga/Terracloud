@@ -10,6 +10,8 @@ jobs:
   test-oidc:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
       - name: Azure login (OIDC)
         uses: azure/login@v3
         with:
@@ -18,3 +20,13 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Verify authentication
         run: az account show
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Terraform init
+        working-directory: environments/dev
+        run: >
+          terraform init
+          -backend-config="use_oidc=true"
+          -backend-config="use_azuread_auth=true"
+          -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
+          -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
