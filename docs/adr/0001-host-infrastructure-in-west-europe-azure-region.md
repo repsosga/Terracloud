@@ -1,6 +1,6 @@
 # Host the infrastructure in the West Europe Azure region
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-08-28
 
 ## Context and problem statement
