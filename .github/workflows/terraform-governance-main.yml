@@ -1,5 +1,8 @@
 name: Terraform governance
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -40,6 +43,5 @@ jobs:
         working-directory: governance/policies
         run: terraform plan -out=tfplan
       - name: Terraform apply
-        if: github.ref == 'refs/heads/main'
         working-directory: governance/policies
         run: terraform apply -auto-approve tfplan
