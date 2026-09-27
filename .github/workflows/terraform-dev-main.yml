@@ -1,5 +1,10 @@
 name: Terraform Dev - Apply
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "environments/dev/**"
   workflow_dispatch:
 
 permissions:
@@ -40,6 +45,5 @@ jobs:
         working-directory: environments/dev
         run: terraform plan -out=tfplan
       - name: Terraform apply
-        if: github.ref == 'refs/heads/main'
         working-directory: environments/dev
         run: terraform apply -auto-approve tfplan
