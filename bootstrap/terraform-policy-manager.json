@@ -1,0 +1,20 @@
+{
+    "Name": "TerraCloud Terraform Policy Manager",
+    "IsCustom": true,
+    "Description": "Manage TerraCloud policies for Terraform CI",
+    "Actions": [
+        "Microsoft.Authorization/policyDefinitions/read",
+        "Microsoft.Authorization/policyDefinitions/write",
+        "Microsoft.Authorization/policyDefinitions/delete",
+        "Microsoft.Authorization/policyAssignments/read",
+        "Microsoft.Authorization/policyAssignments/write",
+        "Microsoft.Authorization/policyAssignments/delete",
+        "Microsoft.Resources/subscriptions/read"
+    ],
+    "NotActions": [],
+    "DataActions": [],
+    "NotDataActions": [],
+    "AssignableScopes": [
+        "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d"
+    ]
+}
