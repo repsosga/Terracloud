@@ -1,4 +1,4 @@
-name: OIDC test
+name: Terraform Dev - Apply
 on:
   workflow_dispatch:
 
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  test-oidc:
+  terraform-dev:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

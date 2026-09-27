@@ -1,4 +1,4 @@
-name: Terraform governance
+name: Terraform Governance - PR Validation
 on:
   pull_request:
     branches:

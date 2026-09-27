@@ -1,4 +1,4 @@
-name: Terraform governance
+name: Terraform Governance - Apply
 on:
   push:
     branches:
