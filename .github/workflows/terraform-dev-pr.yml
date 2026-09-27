@@ -1,13 +1,15 @@
-name: Terraform governance
+name: Terraform Dev - PR Validation
 on:
-  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
 
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  terraform-governance:
+  terraform-dev:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,7 +25,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
       - name: Terraform init
-        working-directory: governance/policies
+        working-directory: environments/dev
         run: >
           terraform init
           -backend-config="use_oidc=true"
@@ -31,15 +33,11 @@ jobs:
           -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
           -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
       - name: Terraform format check
-        working-directory: governance/policies
+        working-directory: environments/dev
         run: terraform fmt -check
       - name: Terraform validate
-        working-directory: governance/policies
+        working-directory: environments/dev
         run: terraform validate
       - name: Terraform plan
-        working-directory: governance/policies
+        working-directory: environments/dev
         run: terraform plan -out=tfplan
-      - name: Terraform apply
-        if: github.ref == 'refs/heads/main'
-        working-directory: governance/policies
-        run: terraform apply -auto-approve tfplan
