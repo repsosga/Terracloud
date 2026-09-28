@@ -41,7 +41,7 @@ For Lumina Pay, the standard abbreviations are:
 - `org`: `lp`
 - `workload`: `tc`
 - `env`: `d` for development and `p` for production
-- `region`: `weu` for West Europe
+- `region`: `gwc` for Germany West Central
 - `instance`: sequential three-digit identifier such as `001`
 
 The convention will be adapted when Azure resource-specific naming constraints prevent the standard format from being applied directly. Such exceptions must remain deterministic and documented.
