@@ -46,6 +46,7 @@ jobs:
         with:
           directory: environments/dev
           soft_fail: true
+          output_format: cli
       - name: Terraform plan
         working-directory: environments/dev
         run: terraform plan -out=tfplan
