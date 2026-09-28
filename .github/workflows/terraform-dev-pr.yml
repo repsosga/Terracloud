@@ -40,6 +40,11 @@ jobs:
       - name: Terraform validate
         working-directory: environments/dev
         run: terraform validate
+      - name: Checkov security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: environments/dev
+          soft_fail: true
       - name: Terraform plan
         working-directory: environments/dev
         run: terraform plan -out=tfplan
