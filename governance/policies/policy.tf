@@ -48,3 +48,34 @@ resource "azurerm_subscription_policy_assignment" "govern_location" {
   subscription_id      = data.azurerm_subscription.current.id
   not_scopes           = ["/subscriptions/${data.azurerm_subscription.current.subscription_id}/resourceGroups/rg-lp-tc-state-gwc-001"]
 }
+
+resource "azurerm_policy_definition" "governance_sku" {
+  name         = "allowed-skus"
+  policy_type  = "Custom"
+  display_name = "Allowed SKUs"
+  mode         = "Indexed"
+
+  policy_rule = jsonencode({
+    "if" = {
+      allOf = [
+        {
+          "field"  = "type"
+          "equals" = "Microsoft.Compute/virtualMachines"
+          }, 
+          {
+          "field"     = "Microsoft.Compute/virtualMachines/hardwareProfile.vmSize"
+          "notEquals" = "Standard_B2s_v2"
+        }
+    ]}
+    "then" = {
+      "effect" = "audit"
+    }
+  })
+}
+
+resource "azurerm_subscription_policy_assignment" "govern_sku" {
+  name                 = "allowed-skus-assignment"
+  display_name         = "Allowed SKUs Assignment"
+  policy_definition_id = azurerm_policy_definition.governance_sku.id
+  subscription_id      = data.azurerm_subscription.current.id
+}
