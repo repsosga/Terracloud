@@ -3,8 +3,8 @@ provider "azurerm" {
 }
 
 resource "azurerm_resource_group" "dev" {
-  name     = "rg-lp-tc-d-weu-001"
-  location = "westeurope"
+  name     = "rg-lp-tc-d-gwc-001"
+  location = "germanywestcentral"
 
   tags = {
     environment         = "dev"
