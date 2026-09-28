@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - "environments/dev/**"
+      - ".github/workflows/terraform-dev-pr.yml"
 
 permissions:
   id-token: write
