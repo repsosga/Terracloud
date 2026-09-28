@@ -61,12 +61,12 @@ resource "azurerm_policy_definition" "governance_sku" {
         {
           "field"  = "type"
           "equals" = "Microsoft.Compute/virtualMachines"
-          }, 
-          {
+        },
+        {
           "field"     = "Microsoft.Compute/virtualMachines/hardwareProfile.vmSize"
           "notEquals" = "Standard_B2s_v2"
         }
-    ]}
+    ] }
     "then" = {
       "effect" = "audit"
     }
