@@ -1,0 +1,17 @@
+{
+    "Name": "TerraCloud Terraform Dev Resource Manager",
+    "IsCustom": true,
+    "Description": "Manage Lumina Pay resources created in dev environment",
+    "Actions": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
+        "Microsoft.ContainerRegistry/registries/delete",
+        "Microsoft.ContainerRegistry/registries/operationStatuses/read"
+    ],
+    "NotActions": [],
+    "DataActions": [],
+    "NotDataActions": [],
+    "AssignableScopes": [
+        "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d/resourceGroups/rg-lp-tc-d-gwc-001"
+    ]
+}
