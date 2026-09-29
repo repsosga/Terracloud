@@ -19,3 +19,8 @@ crash.log
 # Environment variable files
 .env.*
 .env
+
+# Virtual environment directories
+.venv/
+__pycache__/
+*.py[cod]
