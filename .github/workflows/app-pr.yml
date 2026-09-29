@@ -1,0 +1,28 @@
+name: App - PR Validation
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - ".github/workflows/app-pr.yml"
+
+permissions:
+    contents: read
+
+jobs:
+  app-validation:
+    runs-on: ubuntu-latest
+    steps:
+       - name: Checkout repository
+         uses: actions/checkout@v4   
+       - name: Build Docker image
+         run: docker build -t my-app-image ./app
+       - name: Trivy vulnerability scan
+         uses: aquasecurity/trivy-action@v0.36.0
+         with:
+           image-ref: my-app-image
+           scanners: vuln
+           severity: "CRITICAL"
+           format: table
+           exit-code: "1"
