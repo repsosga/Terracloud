@@ -6,7 +6,10 @@
         "Microsoft.ContainerRegistry/registries/read",
         "Microsoft.ContainerRegistry/registries/write",
         "Microsoft.ContainerRegistry/registries/delete",
-        "Microsoft.ContainerRegistry/registries/operationStatuses/read"
+        "Microsoft.ContainerRegistry/registries/operationStatuses/read",
+        "Microsoft.Web/serverfarms/read",
+        "Microsoft.Web/serverfarms/write",
+        "Microsoft.Web/serverfarms/delete"
     ],
     "NotActions": [],
     "DataActions": [],

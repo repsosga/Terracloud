@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "app/**"
-      - ".github/workflows/app-main.yml"
   workflow_dispatch:
 
 permissions:
@@ -40,6 +39,7 @@ jobs:
           severity: "CRITICAL"
           format: table
           exit-code: "1"
+          trivyignores: .trivyignore
 
       - name: Azure login (OIDC)
         uses: azure/login@v3
