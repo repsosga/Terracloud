@@ -18,6 +18,10 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   ftp_publish_basic_authentication_enabled       = false
   https_only                                     = true
 
+  identity {
+    type = "SystemAssigned"
+  }
+
   site_config {
   }
 
