@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "app/**"
-      - ".github/workflows/app-main.yml"
   workflow_dispatch:
 
 permissions:
