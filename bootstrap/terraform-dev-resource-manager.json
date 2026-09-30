@@ -9,7 +9,12 @@
         "Microsoft.ContainerRegistry/registries/operationStatuses/read",
         "Microsoft.Web/serverfarms/read",
         "Microsoft.Web/serverfarms/write",
-        "Microsoft.Web/serverfarms/delete"
+        "Microsoft.Web/serverfarms/delete",
+        "Microsoft.Web/sites/read",
+        "Microsoft.Web/sites/write",
+        "Microsoft.Web/sites/delete",
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write"
     ],
     "NotActions": [],
     "DataActions": [],
