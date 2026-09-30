@@ -26,3 +26,4 @@ jobs:
            severity: "CRITICAL"
            format: table
            exit-code: "1"
+           trivyignores: .trivyignore

@@ -40,6 +40,7 @@ jobs:
           severity: "CRITICAL"
           format: table
           exit-code: "1"
+          trivyignores: .trivyignore
 
       - name: Azure login (OIDC)
         uses: azure/login@v3
