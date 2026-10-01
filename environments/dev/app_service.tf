@@ -27,3 +27,9 @@ resource "azurerm_linux_web_app" "webapp_dev" {
 
   tags = local.common_tags
 }
+
+resource "azurerm_role_assignment" "webapp_dev_acr_pull" {
+  scope                = azurerm_container_registry.dev.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_linux_web_app.webapp_dev.identity[0].principal_id
+}
