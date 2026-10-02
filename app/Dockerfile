@@ -9,4 +9,5 @@ COPY --from=builder /install /usr/local
 COPY main.py .
 RUN useradd -m appuser
 USER appuser
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8080
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
