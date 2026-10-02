@@ -1,0 +1,2 @@
+# This file must not contain any secrets or sensitive information. It is used to pass the image tag to the Terraform configuration for the dev environment.
+image_tag = "75bc656d18c77feff64a2d7e9d6ddee7ad1b5b34"

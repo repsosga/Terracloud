@@ -22,9 +22,16 @@
         "Microsoft.Web/sites/config/list/action",
 
         "Microsoft.Web/sites/basicPublishingCredentialsPolicies/read",
-        "Microsoft.Web/sites/basicPublishingCredentialsPolicies/write"
+        "Microsoft.Web/sites/basicPublishingCredentialsPolicies/write",
 
+        "Microsoft.Authorization/roleAssignments/read",
+        "Microsoft.Authorization/roleAssignments/write",
+        "Microsoft.Authorization/roleAssignments/delete",
 
+        "Microsoft.ManagedIdentity/userAssignedIdentities/read",
+        "Microsoft.ManagedIdentity/userAssignedIdentities/write",
+        "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
+        "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action"
     ],
     "NotActions": [],
     "DataActions": [],
