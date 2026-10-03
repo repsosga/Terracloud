@@ -1,19 +1,19 @@
 name: Terraform Dev - Apply
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "environments/dev/**"
   workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: terraform-dev-state
+  cancel-in-progress: false
+
 jobs:
   terraform-dev:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
         run: terraform validate
       - name: Terraform plan
         working-directory: environments/dev
-        run: terraform plan -out=tfplan
+        run: terraform plan -out=tfplan -input=false
       - name: Terraform apply
         working-directory: environments/dev
-        run: terraform apply -auto-approve tfplan
+        run: terraform apply -input=false -auto-approve tfplan
