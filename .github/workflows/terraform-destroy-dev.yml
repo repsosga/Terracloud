@@ -1,0 +1,52 @@
+name: Terraform Dev - Destroy
+on:
+  workflow_dispatch:
+    inputs:
+        confirm:
+            description: 'Type "destroy-dev" to confirm destruction of resources'
+            required: true
+            default: 'no'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-dev-state
+  cancel-in-progress: false
+
+jobs:
+  terraform-dev:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Confirm destruction
+        if: ${{ github.event.inputs.confirm != 'destroy-dev' }}
+        run: |
+          echo "Destruction not confirmed. Please type 'destroy-dev' to confirm."
+          exit 1
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify authentication
+        run: az account show
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Terraform init
+        working-directory: environments/dev
+        run: >
+          terraform init
+          -backend-config="use_oidc=true"
+          -backend-config="use_azuread_auth=true"
+          -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
+          -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
+        # Targeted destroy: removes only the costly ephemeral compute, -target is not meant for routine use.
+        # To be replaced by a separate ephemeral Terraform configuration (roadmap L9).  
+      - name: Terraform Destroy
+        working-directory: environments/dev
+        run: terraform destroy -input=false -auto-approve -target=azurerm_service_plan.sp_dev 
