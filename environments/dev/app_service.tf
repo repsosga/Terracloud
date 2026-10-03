@@ -22,11 +22,16 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.webapp_dev_identity.id]
   }
+  # Container listens on 8080, App Service's default port: no WEBSITES_PORT needed.
 
   site_config {
     container_registry_use_managed_identity       = true
     container_registry_managed_identity_client_id = azurerm_user_assigned_identity.webapp_dev_identity.client_id
-
+    ftps_state                                    = "Disabled"
+    health_check_path                             = "/health"
+    health_check_eviction_time_in_min             = 6
+    minimum_tls_version                           = "1.2"
+    scm_minimum_tls_version                       = "1.2"
 
     application_stack {
       docker_image_name   = "terracloud-api:${var.image_tag}"
