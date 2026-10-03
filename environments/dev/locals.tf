@@ -8,3 +8,7 @@ locals {
     compliance-rgpd     = "false"
   }
 }
+
+locals {
+  name_suffix = "de4d93ee"
+}
