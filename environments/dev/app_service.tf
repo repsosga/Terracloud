@@ -18,6 +18,11 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   ftp_publish_basic_authentication_enabled       = false
   https_only                                     = true
 
+  app_settings = {
+    APP_DEMO_SECRET = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.kv_dev.name};SecretName=app-demo-secret)"
+  }
+  key_vault_reference_identity_id = azurerm_user_assigned_identity.webapp_dev_identity.id
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.webapp_dev_identity.id]
@@ -39,8 +44,11 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     }
   }
 
-  tags       = local.common_tags
-  depends_on = [azurerm_role_assignment.webapp_dev_acr_pull]
+  tags = local.common_tags
+  depends_on = [
+    azurerm_role_assignment.webapp_dev_acr_pull,
+    azurerm_role_assignment.kv_dev_secrets,
+  ]
 }
 
 resource "azurerm_role_assignment" "webapp_dev_acr_pull" {
