@@ -12,3 +12,10 @@ resource "azurerm_key_vault" "kv_dev" {
 }
 
 data "azurerm_client_config" "current" {}
+
+resource "azurerm_role_assignment" "kv_dev_secrets" {
+  scope                = azurerm_key_vault.kv_dev.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.webapp_dev_identity.principal_id
+  principal_type       = "ServicePrincipal"
+} 
