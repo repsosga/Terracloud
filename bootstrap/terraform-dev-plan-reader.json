@@ -1,0 +1,14 @@
+{
+  "Name": "TerraCloud Terraform Dev Plan Reader",
+  "IsCustom": true,
+  "Description": "Complements the built-in Reader role for terraform plan on the dev environment. Allows reading Web App settings during refresh. No write action.",
+  "Actions": [
+    "Microsoft.Web/sites/config/list/Action"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d/resourceGroups/rg-lp-tc-d-gwc-001"
+  ]
+}
