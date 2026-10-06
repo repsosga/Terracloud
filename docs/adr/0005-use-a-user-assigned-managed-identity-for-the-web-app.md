@@ -72,7 +72,7 @@ The identity type is not the decisive control against a malicious pull request. 
 ## More Information
 
 - Follow-up actions:
-    - Replace the `pull_request` federated credential with a dedicated read-only plan identity. This identity still needs write access to the state blob, because terraform plan acquires a state lock. Priority: before L3.
+    -   - Replace the `pull_request` federated credential with a dedicated read-only plan identity. The identity has read-only access to the state blob, and pull request plans run with `-lock=false`, because write access would allow an unreviewed pull request to tamper with the state used by the next trusted apply. Implemented before L3.
     - Restrict the ABAC condition on the CI role assignment to the principal ID of id-lp-tc-d-gwc-001.
     - Create an Activity Log alert on managed identity assignments to new resources (L6).
     - Use this identity as the basis of the first purple team scenario, "abuse of a compromised managed identity" (L8).
