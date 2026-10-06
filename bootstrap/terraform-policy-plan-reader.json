@@ -1,0 +1,17 @@
+{
+    "id": "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d/providers/Microsoft.Authorization/roleDefinitions/0bc237c1-ea0c-4f1b-bc4c-74df2d763a59",
+    "Name": "TerraCloud Terraform Policy Plan Reader",
+    "IsCustom": true,
+    "Description": "Read-only counterpart of TerraCloud Terraform Policy Manager, used by pull request plans. No write or delete action.",
+    "Actions": [
+        "Microsoft.Authorization/policyAssignments/read",
+        "Microsoft.Authorization/policyDefinitions/read",
+        "Microsoft.Resources/subscriptions/read"
+    ],
+    "NotActions": [],
+    "DataActions": [],
+    "NotDataActions": [],
+    "AssignableScopes": [
+        "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d"
+    ] 
+}

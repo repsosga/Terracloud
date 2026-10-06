@@ -19,7 +19,7 @@ jobs:
       - name: Azure login (OIDC)
         uses: azure/login@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          client-id: ${{ vars.AZURE_PLAN_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Verify authentication
@@ -32,7 +32,7 @@ jobs:
           terraform init
           -backend-config="use_oidc=true"
           -backend-config="use_azuread_auth=true"
-          -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
+          -backend-config="client_id=${{ vars.AZURE_PLAN_CLIENT_ID }}"
           -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
       - name: Terraform format check
         working-directory: governance/policies
@@ -42,4 +42,4 @@ jobs:
         run: terraform validate
       - name: Terraform plan
         working-directory: governance/policies
-        run: terraform plan -out=tfplan
+        run: terraform plan -lock=false -input=false -out=tfplan
