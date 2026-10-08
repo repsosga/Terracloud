@@ -84,3 +84,4 @@ The `expires-on` tag is conditional and must be used for temporary or ephemeral 
 - Azure Policy may later be used to enforce mandatory tags and selected governance rules derived from this convention..
 - Naming and tagging rules implemented in Terraform must remain aligned with this ADR.
 - ADR-001 defines the target Azure region used by the `region` component of the naming convention.
+- Function component (added 2026-10-08): resources that exist several times with different roles in the same scope (subnets, network security groups, private endpoints) include a function code before the instance: `<type>-<org>-<workload>-<env>-<region>-<function>-<instance>`. Function codes: `appint` (App Service VNet integration), `pep` (private endpoints); for a private endpoint, the function code is the target resource type (for example `kv`).
