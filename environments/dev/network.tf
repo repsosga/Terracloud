@@ -32,3 +32,75 @@ resource "azurerm_subnet" "pep_subnet" {
   private_endpoint_network_policies = "NetworkSecurityGroupEnabled"
   default_outbound_access_enabled   = false
 }
+
+resource "azurerm_network_security_group" "pep_nsg" {
+  name                = "nsg-lp-tc-d-gwc-pep-001"
+  location            = var.region
+  resource_group_name = azurerm_resource_group.dev.name
+  tags                = local.common_tags
+
+  security_rule {
+    name                       = "Allow-AppInt-To-PEP-HTTPS"
+    priority                   = 300
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "443"
+    source_address_prefix      = azurerm_subnet.appint_subnet.address_prefixes[0]
+    destination_address_prefix = azurerm_subnet.pep_subnet.address_prefixes[0]
+  }
+
+  security_rule {
+    name                       = "Deny-All-Inbound"
+    priority                   = 4096
+    direction                  = "Inbound"
+    access                     = "Deny"
+    protocol                   = "*"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+}
+
+resource "azurerm_subnet_network_security_group_association" "pep_nsg_assoc" {
+  subnet_id                 = azurerm_subnet.pep_subnet.id
+  network_security_group_id = azurerm_network_security_group.pep_nsg.id
+}
+
+resource "azurerm_network_security_group" "appint_nsg" {
+  name                = "nsg-lp-tc-d-gwc-appint-001"
+  location            = var.region
+  resource_group_name = azurerm_resource_group.dev.name
+  tags                = local.common_tags
+
+  security_rule {
+    name                       = "Allow-AppInt-To-PEP-HTTPS"
+    priority                   = 300
+    direction                  = "Outbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "443"
+    source_address_prefix      = azurerm_subnet.appint_subnet.address_prefixes[0]
+    destination_address_prefix = azurerm_subnet.pep_subnet.address_prefixes[0]
+  }
+
+  security_rule {
+    name                       = "Deny-VNet-Outbound"
+    priority                   = 4096
+    direction                  = "Outbound"
+    access                     = "Deny"
+    protocol                   = "*"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "VirtualNetwork"
+  }
+}
+
+resource "azurerm_subnet_network_security_group_association" "appint_nsg_assoc" {
+  subnet_id                 = azurerm_subnet.appint_subnet.id
+  network_security_group_id = azurerm_network_security_group.appint_nsg.id
+}

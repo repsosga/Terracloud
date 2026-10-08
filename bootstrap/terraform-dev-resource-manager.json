@@ -42,7 +42,12 @@
         "Microsoft.Network/virtualNetworks/delete",
         "Microsoft.Network/virtualNetworks/subnets/read",
         "Microsoft.Network/virtualNetworks/subnets/write",
-        "Microsoft.Network/virtualNetworks/subnets/delete"
+        "Microsoft.Network/virtualNetworks/subnets/delete",
+
+        "Microsoft.Network/networkSecurityGroups/read",
+        "Microsoft.Network/networkSecurityGroups/write",
+        "Microsoft.Network/networkSecurityGroups/delete",
+        "Microsoft.Network/networkSecurityGroups/join/action"
     ],
     "NotActions": [],
     "DataActions": [],
