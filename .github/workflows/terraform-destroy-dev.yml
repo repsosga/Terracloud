@@ -49,4 +49,4 @@ jobs:
         # To be replaced by a separate ephemeral Terraform configuration (roadmap L9).  
       - name: Terraform Destroy
         working-directory: environments/dev
-        run: terraform destroy -input=false -auto-approve -target=azurerm_service_plan.sp_dev 
+        run: terraform destroy -input=false -auto-approve -target=azurerm_service_plan.sp_dev -target=azurerm_private_endpoint.kv_pep
