@@ -9,10 +9,11 @@ resource "azurerm_service_plan" "sp_dev" {
 }
 
 resource "azurerm_linux_web_app" "webapp_dev" {
-  name                = "webapp-lp-tc-d-gwc-001de4d93ee"
-  resource_group_name = azurerm_resource_group.dev.name
-  location            = var.region
-  service_plan_id     = azurerm_service_plan.sp_dev.id
+  name                      = "webapp-lp-tc-d-gwc-001de4d93ee"
+  resource_group_name       = azurerm_resource_group.dev.name
+  location                  = var.region
+  service_plan_id           = azurerm_service_plan.sp_dev.id
+  virtual_network_subnet_id = azurerm_subnet.appint_subnet.id
 
   webdeploy_publish_basic_authentication_enabled = false
   ftp_publish_basic_authentication_enabled       = false
@@ -37,6 +38,8 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     health_check_eviction_time_in_min             = 6
     minimum_tls_version                           = "1.2"
     scm_minimum_tls_version                       = "1.2"
+    vnet_route_all_enabled                        = true
+
 
     application_stack {
       docker_image_name   = "terracloud-api:${var.image_tag}"
@@ -48,6 +51,8 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   depends_on = [
     azurerm_role_assignment.webapp_dev_acr_pull,
     azurerm_role_assignment.kv_dev_secrets,
+    azurerm_private_endpoint.kv_pep,
+    azurerm_private_dns_zone_virtual_network_link.kv_dns_link
   ]
 }
 
