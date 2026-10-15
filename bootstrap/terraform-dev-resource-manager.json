@@ -64,7 +64,8 @@
         "Microsoft.Network/privateDnsZones/virtualNetworkLinks/delete",
         "Microsoft.Network/virtualNetworks/join/action",
         "Microsoft.Network/virtualNetworks/subnets/join/action",
-        "Microsoft.KeyVault/vaults/privateEndpointConnectionsApproval/action"
+        "Microsoft.KeyVault/vaults/privateEndpointConnectionsApproval/action",
+        "Microsoft.Network/privateDnsZones/SOA/read"
     ],
     "NotActions": [],
     "DataActions": [],

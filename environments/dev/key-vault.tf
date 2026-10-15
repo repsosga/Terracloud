@@ -7,8 +7,13 @@ resource "azurerm_key_vault" "kv_dev" {
   enable_rbac_authorization     = true
   soft_delete_retention_days    = 7
   purge_protection_enabled      = false
-  public_network_access_enabled = true # Private endpoints will be implemented in a future iteration (roadmap L3)
+  public_network_access_enabled = false # data plan reachable only via private endpoint
   tags                          = local.common_tags
+
+  network_acls {
+    default_action = "Deny"
+    bypass         = "None"
+  }
 }
 
 data "azurerm_client_config" "current" {}
