@@ -38,6 +38,8 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     health_check_eviction_time_in_min             = 6
     minimum_tls_version                           = "1.2"
     scm_minimum_tls_version                       = "1.2"
+    scm_ip_restriction_default_action             = "Deny"
+    scm_use_main_ip_restriction                   = false
     vnet_route_all_enabled                        = true
 
 
