@@ -42,7 +42,6 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     scm_use_main_ip_restriction                   = false
     vnet_route_all_enabled                        = true
 
-
     application_stack {
       docker_image_name   = "terracloud-api:${var.image_tag}"
       docker_registry_url = "https://${azurerm_container_registry.dev.login_server}"
@@ -50,6 +49,7 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   }
 
   tags = local.common_tags
+  
   depends_on = [
     azurerm_role_assignment.webapp_dev_acr_pull,
     azurerm_role_assignment.kv_dev_secrets,
