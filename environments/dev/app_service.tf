@@ -49,7 +49,7 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   }
 
   tags = local.common_tags
-  
+
   depends_on = [
     azurerm_role_assignment.webapp_dev_acr_pull,
     azurerm_role_assignment.kv_dev_secrets,
