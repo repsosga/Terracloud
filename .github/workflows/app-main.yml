@@ -40,6 +40,14 @@ jobs:
           format: table
           exit-code: "1"
           trivyignores: .trivyignore
+      - name: Trivy secret scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+           image-ref: my-app-image
+           scanners: secret
+           format: table
+           exit-code: "1"
+           
 
       - name: Azure login (OIDC)
         uses: azure/login@v3
