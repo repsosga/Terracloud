@@ -65,7 +65,13 @@
         "Microsoft.Network/virtualNetworks/join/action",
         "Microsoft.Network/virtualNetworks/subnets/join/action",
         "Microsoft.KeyVault/vaults/privateEndpointConnectionsApproval/action",
-        "Microsoft.Network/privateDnsZones/SOA/read"
+        "Microsoft.Network/privateDnsZones/SOA/read",
+
+        "Microsoft.OperationalInsights/workspaces/read",
+        "Microsoft.OperationalInsights/workspaces/write",
+
+        "Microsoft.Insights/diagnosticSettings/read",
+        "Microsoft.Insights/diagnosticSettings/write"
     ],
     "NotActions": [],
     "DataActions": [],
