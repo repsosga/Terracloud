@@ -72,6 +72,10 @@
 
         "Microsoft.Insights/diagnosticSettings/read",
         "Microsoft.Insights/diagnosticSettings/write",
+        "Microsoft.Insights/actionGroups/read",
+        "Microsoft.Insights/actionGroups/write",
+        "Microsoft.Insights/activityLogAlerts/read",
+        "Microsoft.Insights/activityLogAlerts/write",
 
         "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
     ],
