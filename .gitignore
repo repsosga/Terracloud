@@ -24,3 +24,6 @@ crash.log
 .venv/
 __pycache__/
 *.py[cod]
+
+*:Zone.Identifier
+*:mshield
