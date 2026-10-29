@@ -1,0 +1,148 @@
+# Alert on security-relevant control-plane operations with Activity Log alerts
+
+- Status: accepted
+- Date: 2026-10-29
+
+## Context and problem statement
+
+L4 identified an attack path available to anyone holding the token of the CI apply identity `app-lp-tc-ci`:
+
+1. modify the Key Vault diagnostic setting to stop sending `AuditEvent` (`Microsoft.Insights/diagnosticSettings/write`);
+2. grant itself *Key Vault Secrets User*, which the current ABAC condition allows for any service principal (`Microsoft.Authorization/roleAssignments/write`);
+3. add its IP address to the vault firewall (`Microsoft.KeyVault/vaults/write`);
+4. read the secrets;
+5. revert every change.
+
+Once step 1 is done, steps 3 and 4 leave no trace in `AZKVAuditLogs`. Every step except the secret read is a control-plane operation recorded in the Activity Log, which is fed by the platform, needs no diagnostic setting and cannot be disabled or modified from the subscription. Until L6, nobody was notified of these operations.
+
+DORA pillar 2 requires the ability to detect ICT-related incidents. Roadmap item L6 requires at least two alert rules, tested with a real trigger. Lumina Pay has five people, no security operations centre and no on-call rotation: alerts must be rare and actionable, or they will be ignored.
+
+The recipient address is personal data, and the repository will be public, including its workflow logs.
+
+The problem is to decide which operations raise an alert, on which signal, how notifications are delivered, and how the alerting itself is protected against a compromised CI identity.
+
+## Decision Drivers
+
+**Eliminatory**
+- An alert must not depend on a configuration that the attacker switches off at the first step of the attack path
+- Each alert must be tested with a real trigger
+- The recipient address must not appear in the repository or in public workflow logs
+
+**Trade-off**
+- Detection delay
+- Volume of alerts and risk of alert fatigue
+- Cost
+- Protection of the alerting configuration against the CI identity
+- Operational simplicity for a five-person team
+
+## Considered Options
+
+- Log search alerts on `AZKVAuditLogs` in Log Analytics
+- Activity Log alerts managed by Terraform through the CI
+- Microsoft Sentinel analytics rules
+
+## Decision outcome
+
+Chosen option: Activity Log alerts managed by Terraform through the CI, complemented by a small set of guard alerts kept out of reach of the CI.
+
+### Alerts managed by the CI
+
+| Alert | Scope | Operation (status `Succeeded`) | Attack step covered |
+|---|---|---|---|
+| `alert-lp-tc-d-gwc-kv-001` | Key Vault | `Microsoft.KeyVault/vaults/write` | 3, firewall opening, and 5 |
+| `alert-lp-tc-d-gwc-diag-001` | Development resource group | `Microsoft.Insights/diagnosticSettings/write` | 1, blinding of the logs, and 5 |
+
+- The status filter is `Succeeded`: without it, each operation raises several alerts (`Started`, then the result). Failed attempts are not alerted on for now.
+- The diagnostic setting alert is scoped to the resource group because a diagnostic setting is an extension resource of the vault; it also covers diagnostic settings added later to other resources.
+- Both alerts notify the action group `ag-lp-tc-d-gwc-001` by email, with the common alert schema.
+- The recipient address comes from the repository secret `ALERT_EMAIL_ADDRESS`, passed as `TF_VAR_alert_email_address` to every workflow that runs Terraform. GitHub masks secret values in workflow logs, and the Terraform variable is marked `sensitive`.
+- The CI custom role holds `read` and `write` on action groups and Activity Log alerts, without `delete`.
+- The vault alert also fires on every legitimate `kv-admin-session.sh` session. This is intended: the operation is identical to an attacker's and only the context distinguishes them, so each opening is confirmed by a human. It is acceptable because sessions are rare.
+
+### Guard alerts kept out of reach of the CI
+
+With `actionGroups/write` and `activityLogAlerts/write`, a compromised CI identity can redirect the action group to its own address or disable the alerts before running the attack path, without deleting anything. A third alert on these operations, managed by the CI and sent through the same action group, would notify the attacker: the watcher would report to a channel the attacker controls.
+
+The alerting configuration is therefore watched by a guard set that the CI cannot modify:
+
+- a dedicated resource group, `rg-lp-tc-d-gwc-sec-001`, protected by a `CanNotDelete` lock;
+- the action group `ag-lp-tc-d-gwc-guard-001` in that resource group;
+- the Activity Log alerts `alert-lp-tc-d-gwc-guard-ag-001` and `alert-lp-tc-d-gwc-guard-alert-001`, stored in that resource group and scoped to the development resource group, on `Microsoft.Insights/actionGroups/write` and `Microsoft.Insights/activityLogAlerts/write`.
+
+The guard set is created and maintained manually by an administrator from `bootstrap/`, like the CI custom roles.
+
+### Resource group deletion removed from the CI
+
+Before building the guard set, the role assignments of the CI identity were listed. Besides the development resource group role, the CI holds two custom roles at the **subscription** scope: *TerraCloud Terraform RG Manager* and *TerraCloud Terraform Policy Manager*. The first one included `Microsoft.Resources/subscriptions/resourceGroups/delete`.
+
+According to Microsoft documentation, this is the only permission required to delete a resource group: no permission is needed on the resources it contains, and it supersedes delete actions listed in `notActions`. A compromised CI identity could therefore delete any resource group of the subscription in a single operation, including the guard set, the development resource group and `rg-lp-tc-state-gwc-001`, which holds the Terraform state. This bypassed every "no delete for the CI" decision of ADR-0011, ADR-0012 and this ADR.
+
+Two controls were applied on 2026-10-29:
+
+- **Preventive:** `resourceGroups/delete` was removed from the RG Manager role. The CI never deletes a resource group: the destroy only targets the ephemeral layer inside the development resource group.
+- **Defence in depth:** `CanNotDelete` locks on `rg-lp-tc-state-gwc-001` and `rg-lp-tc-d-gwc-sec-001`. A lock blocks deletion for every principal, including an Owner, until it is removed, and removing it requires `Microsoft.Authorization/locks/*`, which the CI does not hold. The development resource group is not locked, because a lock is inherited by its resources and would block the destroy of the ephemeral layer.
+
+### Rejected options
+
+Log search alerts on `AZKVAuditLogs` were rejected as the primary mechanism because they depend on the Key Vault diagnostic setting, which is exactly what the attacker modifies at step 1. They also add an evaluation cost per rule. They remain useful later for patterns that only data-plane logs reveal, such as `403` responses on secrets outside the expected Web App startup pattern.
+
+Microsoft Sentinel was rejected because its ingestion cost is incompatible with the project budget in continuous operation. It remains a time-boxed demonstration in L8.
+
+## Consequences
+
+**Positive**
+
+- The two most revealing steps of the attack path raise an alert, even if the attacker has cut the Key Vault logs first
+- The alerts are evaluated by Azure on the Activity Log, without depending on Log Analytics
+- No additional cost: Activity Log alerts and email notifications are within the free allowance
+- The recipient address does not appear in the repository or in public workflow logs
+- The CI cannot delete the alerts, and cannot modify the guard alerts
+- The CI can no longer delete any resource group, and the resource groups holding the Terraform state and the guard set are locked against deletion
+- A drift on the diagnostic setting is both alerted on and repaired by the next pipeline apply
+
+**Negative**
+
+- Measured detection delay of 4 to 14 minutes: the alerts reduce the time an intrusion goes unnoticed but do not block it
+- Activity Log alerts cannot filter on the content of an operation: the vault alert fires on any successful write, not only on firewall changes
+- One administrative session produces four emails, one per successful write on the vault
+- Activity Log alerts always have severity `Sev4`, which is not configurable: security alerts arrive labelled as the lowest severity
+- The CI can still modify the alerts it manages; this is detected by the guard alerts, not prevented
+- The guard set is managed manually outside Terraform: it can drift without being detected, and it does not protect against a compromised administrator account
+- The CI still holds the Policy Manager role at the subscription scope: it can delete the governance policies or assign new ones anywhere in the subscription. It cannot disable the alerts with it, but this is not alerted on yet
+- The locks also block deletions by the administrator: they must be removed deliberately before any planned deletion, such as the L9 rebuild test
+- Notifications go to a personal address rather than a shared mailbox; an unverified or unsubscribed address silently stops all notifications
+- Every workflow that runs Terraform now requires the `ALERT_EMAIL_ADDRESS` secret, including destroy
+
+## More Information
+
+- Evidence collected on 2026-10-29 (times in UTC):
+
+  | Test | Operation | Alert fired | Delay |
+  |---|---|---|---|
+  | Administrative session (`kv-admin-session.sh`) | Four successful `vaults/write` between 00:27:59 and 00:29:42 | 00:34:56, four emails | 5 to 7 minutes |
+  | Attack step 1 replayed: `AuditEvent` replaced by `AzurePolicyEvaluationDetails` | `diagnosticSettings/write` by the administrator at 00:35:55 | 00:39:56 | 4 minutes |
+  | Drift repaired by the pipeline apply | `diagnosticSettings/write` by the CI identity at 00:41:22 | 00:54:57 | 13.5 minutes |
+  | Guard test: Key Vault alert disabled, as an attacker would before the attack path | `activityLogAlerts/write` by the administrator at about 19:52 | 19:54:56, guard action group | about 3 minutes |
+  | Guard test: alert re-enabled by the pipeline apply | `activityLogAlerts/write` by the CI identity at about 19:57 | 20:04:56, guard action group | about 8 minutes |
+
+- The delay of Activity Log alerts is not constant and no delivery time is guaranteed. Measured delays range from 3 to 14 minutes over six real triggers. The worst observed case is retained: about 15 minutes is used as the working hypothesis for the incident notification runbook.
+- Observation, not confirmed by documentation: every alert fired at second 56 of a minute ending in 4 or 9, which suggests that Activity Log alerts are evaluated in batches every five minutes. The delay would then combine the ingestion delay of the event into the Activity Log and the wait for the next evaluation cycle.
+- `az monitor activity-log alert update --enabled false` failed with `ScopeIsInvalid` on an alert scoped to the vault, although Terraform had created it with the same scope. The guard test used a partial update through the API instead (`az rest --method patch` with `{"properties":{"enabled":false}}`), which is also what an attacker would do.
+- Azure requires the recipient to verify the address before delivering notifications. This verification does not protect against a redirection to an address controlled by the attacker.
+- The diagnostic setting declares `metric { category = "AllMetrics" enabled = false }`. Without it, every plan showed a permanent drift, and every apply would have raised a diagnostic setting alert.
+- On 2026-10-29, the destroy workflow failed because `TF_VAR_alert_email_address` was missing; the ephemeral layer was destroyed locally as an exception to the process, and the variable was then added to the destroy workflow.
+- Follow-up actions:
+  - Version the guard set and the locks in `bootstrap/guard-alerts.sh`, re-runnable without error, with the recipient address read from an environment variable, so that it can be rebuilt during the L9 test.
+  - Restrict the ABAC condition of the CI role to the principal ID of `id-lp-tc-d-gwc-001`. It is the only preventive control that breaks step 2 of the attack path; the alerts only detect it.
+  - Evaluate a guard alert at the subscription scope on `Microsoft.Authorization/policyAssignments/delete` and `/write`, and the reduction of the Policy Manager role.
+  - Add a drift check between `bootstrap/` and the role definitions applied in Azure, which would have detected a broader role earlier.
+  - Write one runbook entry per alert: what it means, how to tell a legitimate session from an intrusion, what to do.
+  - Evaluate a log search alert on `403` responses on secrets, excluding the expected startup pattern of the Web App identity (L6 or L8).
+  - Export the Activity Log to the Log Analytics workspace to correlate control-plane and data-plane events in a single query.
+- This decision must be revisited if:
+  - a production environment is deployed, in which case alerts should be routed to a shared mailbox or an on-call tool and the alerting configuration owned by a separate team;
+  - the number of administrative sessions makes the vault alert noisy;
+  - a SIEM is introduced, which would correlate the attack path steps into a single incident.
+- ADR-0009 defines the administrative session that triggers the vault alert.
+- ADR-0011 and ADR-0012 apply the same "no delete for the CI" reasoning to the Terraform state and to the logs.
+- ADR-0012 defines the diagnostic setting watched by the second alert.
