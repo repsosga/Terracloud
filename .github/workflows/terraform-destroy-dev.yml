@@ -15,6 +15,10 @@ concurrency:
   group: terraform-dev-state
   cancel-in-progress: false
 
+env:
+  TF_VAR_alert_email_address: ${{ secrets.ALERT_EMAIL_ADDRESS }}
+
+
 jobs:
   terraform-dev:
     runs-on: ubuntu-latest
