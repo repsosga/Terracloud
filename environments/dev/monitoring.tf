@@ -18,6 +18,11 @@ resource "azurerm_monitor_diagnostic_setting" "monitoring_kv" {
   enabled_log {
     category = "AuditEvent"
   }
+
+  metric {
+    category = "AllMetrics"
+    enabled  = false
+  }
 }
 
 resource "azurerm_monitor_action_group" "monitoring_action_group" {
@@ -54,7 +59,7 @@ resource "azurerm_monitor_activity_log_alert" "monitor_kv_write_alert" {
 
 
 resource "azurerm_monitor_activity_log_alert" "monitor_logs_write_alert" {
-  name                = "alert-lp-tc-d-gwc-logs-001"
+  name                = "alert-lp-tc-d-gwc-diag-001"
   resource_group_name = azurerm_resource_group.dev.name
   scopes              = [azurerm_resource_group.dev.id]
   description         = "Alert for Log Analytics writing activity"
