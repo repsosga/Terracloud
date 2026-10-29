@@ -8,3 +8,9 @@ variable "region" {
   type        = string
   default     = "germanywestcentral"
 }
+
+variable "alert_email_address" {
+  description = "The email address to send alerts to"
+  type        = string
+  sensitive   = true
+}
