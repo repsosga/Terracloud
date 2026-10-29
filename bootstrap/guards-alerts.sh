@@ -5,6 +5,9 @@ set -euo pipefail
 
 : "${ALERT_EMAIL:?Set ALERT_EMAIL before running this script}"
 
+[[ "$ALERT_EMAIL" != *"@exemple."* ]] || { echo "Placeholder address refused"; exit 1; }
+echo "Alerts will be sent to: ${ALERT_EMAIL}"
+
 readonly LOCATION="germanywestcentral"
 readonly SEC_RG="rg-lp-tc-d-gwc-sec-001"
 readonly STATE_RG="rg-lp-tc-state-gwc-001"
