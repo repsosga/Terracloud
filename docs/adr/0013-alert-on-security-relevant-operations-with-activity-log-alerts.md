@@ -2,13 +2,14 @@
 
 - Status: accepted
 - Date: 2026-10-29
+- Last reviewed: 2026-10-31
 
 ## Context and problem statement
 
 L4 identified an attack path available to anyone holding the token of the CI apply identity `app-lp-tc-ci`:
 
 1. modify the Key Vault diagnostic setting to stop sending `AuditEvent` (`Microsoft.Insights/diagnosticSettings/write`);
-2. grant itself *Key Vault Secrets User*, which the current ABAC condition allows for any service principal (`Microsoft.Authorization/roleAssignments/write`);
+2. grant itself *Key Vault Secrets User*, which the ABAC condition of the CI role allowed for any service principal until 2026-10-31 (`Microsoft.Authorization/roleAssignments/write`);
 3. add its IP address to the vault firewall (`Microsoft.KeyVault/vaults/write`);
 4. read the secrets;
 5. revert every change.
@@ -69,7 +70,9 @@ The alerting configuration is therefore watched by a guard set that the CI canno
 - the action group `ag-lp-tc-d-gwc-guard-001` in that resource group;
 - the Activity Log alerts `alert-lp-tc-d-gwc-guard-ag-001` and `alert-lp-tc-d-gwc-guard-alert-001`, stored in that resource group and scoped to the development resource group, on `Microsoft.Insights/actionGroups/write` and `Microsoft.Insights/activityLogAlerts/write`.
 
-The guard set is created and maintained manually by an administrator from `bootstrap/`, like the CI custom roles.
+The guard set is created and maintained manually by an administrator with `bootstrap/guard-alerts.sh`, like the CI custom roles.
+
+The guard set does not watch itself: a change to the guard action group or to the guard alerts raises no alert. This is accepted because only an administrator can modify the guard resource group.
 
 ### Resource group deletion removed from the CI
 
@@ -81,6 +84,19 @@ Two controls were applied on 2026-10-29:
 
 - **Preventive:** `resourceGroups/delete` was removed from the RG Manager role. The CI never deletes a resource group: the destroy only targets the ephemeral layer inside the development resource group.
 - **Defence in depth:** `CanNotDelete` locks on `rg-lp-tc-state-gwc-001` and `rg-lp-tc-d-gwc-sec-001`. A lock blocks deletion for every principal, including an Owner, until it is removed, and removing it requires `Microsoft.Authorization/locks/*`, which the CI does not hold. The development resource group is not locked, because a lock is inherited by its resources and would block the destroy of the ephemeral layer.
+
+### Delegation condition restricted to the Web App identity
+
+The alerts detect step 2 of the attack path with a delay of several minutes; they do not prevent it. On 2026-10-31, the ABAC condition attached to the CI role assignment on the development resource group was restricted:
+
+| | Before | After |
+|---|---|---|
+| Roles the CI may assign or remove | `AcrPull`, `Key Vault Secrets User` | `AcrPull`, `Key Vault Secrets User`, `Monitoring Metrics Publisher` |
+| Principals the CI may assign them to | Any service principal (`PrincipalType`), including the CI itself | Only `id-lp-tc-d-gwc-001` (`PrincipalId`) |
+
+The restriction applies to both the creation (`@Request`) and the deletion (`@Resource`) of role assignments. A compromised CI identity can no longer grant itself, or an identity created by an attacker, access to the secrets: step 2 is now blocked preventively. `Monitoring Metrics Publisher` is added for the Web App to send telemetry to Application Insights with its managed identity (L6).
+
+The condition is versioned in `bootstrap/ci-dev-role-condition.txt` and applied manually: the CI cannot modify the condition that restricts it.
 
 ### Rejected options
 
@@ -98,16 +114,18 @@ Microsoft Sentinel was rejected because its ingestion cost is incompatible with 
 - The recipient address does not appear in the repository or in public workflow logs
 - The CI cannot delete the alerts, and cannot modify the guard alerts
 - The CI can no longer delete any resource group, and the resource groups holding the Terraform state and the guard set are locked against deletion
+- Step 2 of the attack path is blocked preventively by the delegation condition, not only detected
 - A drift on the diagnostic setting is both alerted on and repaired by the next pipeline apply
 
 **Negative**
 
-- Measured detection delay of 4 to 14 minutes: the alerts reduce the time an intrusion goes unnoticed but do not block it
+- Measured detection delay of 3 to 14 minutes: the alerts reduce the time an intrusion goes unnoticed but do not block it
 - Activity Log alerts cannot filter on the content of an operation: the vault alert fires on any successful write, not only on firewall changes
 - One administrative session produces four emails, one per successful write on the vault
 - Activity Log alerts always have severity `Sev4`, which is not configurable: security alerts arrive labelled as the lowest severity
 - The CI can still modify the alerts it manages; this is detected by the guard alerts, not prevented
-- The guard set is managed manually outside Terraform: it can drift without being detected, and it does not protect against a compromised administrator account
+- The guard set is managed manually outside Terraform: it can drift without being detected, it does not watch itself, and it does not protect against a compromised administrator account
+- The delegation condition depends on the principal ID of `id-lp-tc-d-gwc-001`: if the identity is recreated, for instance during the L9 rebuild test, the condition must be updated before the role assignments, otherwise the apply fails
 - The CI still holds the Policy Manager role at the subscription scope: it can delete the governance policies or assign new ones anywhere in the subscription. It cannot disable the alerts with it, but this is not alerted on yet
 - The locks also block deletions by the administrator: they must be removed deliberately before any planned deletion, such as the L9 rebuild test
 - Notifications go to a personal address rather than a shared mailbox; an unverified or unsubscribed address silently stops all notifications
@@ -131,9 +149,12 @@ Microsoft Sentinel was rejected because its ingestion cost is incompatible with 
 - Azure requires the recipient to verify the address before delivering notifications. This verification does not protect against a redirection to an address controlled by the attacker.
 - The diagnostic setting declares `metric { category = "AllMetrics" enabled = false }`. Without it, every plan showed a permanent drift, and every apply would have raised a diagnostic setting alert.
 - On 2026-10-29, the destroy workflow failed because `TF_VAR_alert_email_address` was missing; the ephemeral layer was destroyed locally as an exception to the process, and the variable was then added to the destroy workflow.
+- On its first run, `bootstrap/guard-alerts.sh` was launched with a placeholder address. Because `az monitor action-group create` rewrites an existing action group, the guard action group was silently redirected to a non-existent address, which reproduced the redirection scenario by accident without raising any alert. The script now refuses placeholder addresses and displays the recipient before confirmation; the guard action group was then restored and its address verified.
 - Follow-up actions:
-  - Version the guard set and the locks in `bootstrap/guard-alerts.sh`, re-runnable without error, with the recipient address read from an environment variable, so that it can be rebuilt during the L9 test.
-  - Restrict the ABAC condition of the CI role to the principal ID of `id-lp-tc-d-gwc-001`. It is the only preventive control that breaks step 2 of the attack path; the alerts only detect it.
+  - Done on 2026-10-29: guard set and locks versioned in `bootstrap/guard-alerts.sh`, re-runnable without error, with the recipient address read from an environment variable.
+  - Done on 2026-10-31: ABAC condition restricted to the principal ID of `id-lp-tc-d-gwc-001`.
+  - Test the delegation condition negatively with the CI identity: attempt to assign a role to another principal and confirm the refusal (L8).
+  - Add the update of the delegation condition to the L9 rebuild runbook, between the creation of the identity and its role assignments.
   - Evaluate a guard alert at the subscription scope on `Microsoft.Authorization/policyAssignments/delete` and `/write`, and the reduction of the Policy Manager role.
   - Add a drift check between `bootstrap/` and the role definitions applied in Azure, which would have detected a broader role earlier.
   - Write one runbook entry per alert: what it means, how to tell a legitimate session from an intrusion, what to do.
