@@ -1,2 +1,4 @@
 fastapi
 uvicorn
+azure-identity == 1.27.0
+azure-monitor-opentelemetry == 1.8.11
