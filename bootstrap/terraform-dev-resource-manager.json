@@ -76,6 +76,8 @@
         "Microsoft.Insights/actionGroups/write",
         "Microsoft.Insights/activityLogAlerts/read",
         "Microsoft.Insights/activityLogAlerts/write",
+        "Microsoft.Insights/components/read",
+        "Microsoft.Insights/components/write",
 
         "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
     ],
