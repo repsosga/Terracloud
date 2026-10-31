@@ -78,13 +78,13 @@ resource "azurerm_monitor_activity_log_alert" "monitor_logs_write_alert" {
 }
 
 resource "azurerm_application_insights" "monitoring_app_insights" {
-  name                = "appi-lp-tc-d-gwc-001"
-  location            = var.region
-  resource_group_name = azurerm_resource_group.dev.name
-  application_type    = "web"
+  name                          = "appi-lp-tc-d-gwc-001"
+  location                      = var.region
+  resource_group_name           = azurerm_resource_group.dev.name
+  application_type              = "web"
   local_authentication_disabled = true
-  workspace_id        = azurerm_log_analytics_workspace.monitoring.id
-  daily_data_cap_in_gb = 1
-  tags                = local.common_tags
+  workspace_id                  = azurerm_log_analytics_workspace.monitoring.id
+  daily_data_cap_in_gb          = 1
+  tags                          = local.common_tags
 
 }

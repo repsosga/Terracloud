@@ -20,9 +20,9 @@ resource "azurerm_linux_web_app" "webapp_dev" {
   https_only                                     = true
 
   app_settings = {
-    APP_DEMO_SECRET = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.kv_dev.name};SecretName=app-demo-secret)"
+    APP_DEMO_SECRET                       = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.kv_dev.name};SecretName=app-demo-secret)"
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.monitoring_app_insights.connection_string
-    AZURE_CLIENT_ID = azurerm_user_assigned_identity.webapp_dev_identity.client_id
+    AZURE_CLIENT_ID                       = azurerm_user_assigned_identity.webapp_dev_identity.client_id
   }
   key_vault_reference_identity_id = azurerm_user_assigned_identity.webapp_dev_identity.id
 
