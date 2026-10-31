@@ -79,7 +79,10 @@
         "Microsoft.Insights/components/read",
         "Microsoft.Insights/components/write",
 
-        "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
+        "Microsoft.OperationalInsights/workspaces/sharedKeys/action",
+
+        "Microsoft.Insights/Components/CurrentBillingFeatures/Read",
+        "Microsoft.Insights/Components/CurrentBillingFeatures/Write"
     ],
     "NotActions": [],
     "DataActions": [],
