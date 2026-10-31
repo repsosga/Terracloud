@@ -21,6 +21,8 @@ resource "azurerm_linux_web_app" "webapp_dev" {
 
   app_settings = {
     APP_DEMO_SECRET = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.kv_dev.name};SecretName=app-demo-secret)"
+    APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.monitoring_app_insights.connection_string
+    AZURE_CLIENT_ID = azurerm_user_assigned_identity.webapp_dev_identity.client_id
   }
   key_vault_reference_identity_id = azurerm_user_assigned_identity.webapp_dev_identity.id
 
@@ -54,7 +56,8 @@ resource "azurerm_linux_web_app" "webapp_dev" {
     azurerm_role_assignment.webapp_dev_acr_pull,
     azurerm_role_assignment.kv_dev_secrets,
     azurerm_private_endpoint.kv_pep,
-    azurerm_private_dns_zone_virtual_network_link.kv_dns_link
+    azurerm_private_dns_zone_virtual_network_link.kv_dns_link,
+    azurerm_role_assignment.webapp_metrics_publisher
   ]
 }
 
@@ -71,4 +74,11 @@ resource "azurerm_user_assigned_identity" "webapp_dev_identity" {
   location            = var.region
 
   tags = local.common_tags
+}
+
+resource "azurerm_role_assignment" "webapp_metrics_publisher" {
+  scope                = azurerm_application_insights.monitoring_app_insights.id
+  role_definition_name = "Monitoring Metrics Publisher"
+  principal_id         = azurerm_user_assigned_identity.webapp_dev_identity.principal_id
+  principal_type       = "ServicePrincipal"
 }
