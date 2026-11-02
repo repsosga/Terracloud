@@ -86,7 +86,11 @@
 
         "Microsoft.Insights/metricAlerts/read",
         "Microsoft.Insights/metricAlerts/write",
-        "Microsoft.Insights/metricAlerts/delete"
+        "Microsoft.Insights/metricAlerts/delete",
+
+        "Microsoft.Insights/webtests/read",
+        "Microsoft.Insights/webtests/write",
+        "Microsoft.Insights/webtests/delete"
     ],
     "NotActions": [],
     "DataActions": [],
