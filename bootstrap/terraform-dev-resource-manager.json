@@ -82,7 +82,11 @@
         "Microsoft.OperationalInsights/workspaces/sharedKeys/action",
 
         "Microsoft.Insights/Components/CurrentBillingFeatures/Read",
-        "Microsoft.Insights/Components/CurrentBillingFeatures/Write"
+        "Microsoft.Insights/Components/CurrentBillingFeatures/Write",
+
+        "Microsoft.Insights/metricAlerts/read",
+        "Microsoft.Insights/metricAlerts/write",
+        "Microsoft.Insights/metricAlerts/delete"
     ],
     "NotActions": [],
     "DataActions": [],
