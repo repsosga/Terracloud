@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-10-21
+- Last reviewed: 2026-11-15
 
 ## Context and problem statement
 
@@ -76,7 +77,7 @@ The IP allowlist option was rejected because GitHub-hosted runners use large and
 
 - The storage endpoint remains reachable and enumerable from the Internet
 - A stolen token of a principal with write access on the state can be used from any location to read or tamper with the state; protection relies entirely on identity controls
-- Tampering with the state can lead to a destructive apply performed by the pipeline with its own permissions; the review of the plan before apply is currently the main safeguard
+- Tampering with the state can lead to a destructive apply performed by the pipeline with its own permissions; ~~the review of the plan before apply is currently the main safeguard~~ (corrected on 2026-11-15, see More Information)
 - Values marked `sensitive`, including `site_credential`, are stored in clear text and exposed to any principal able to read the state
 - The administrator account holds standing write access to the state, needed to acquire the state lock when running `terraform plan` from a workstation; unlike the Key Vault (ADR-0009), this data-plane access is not granted just in time
 - Writes and deletions on the state are not yet sent to Log Analytics, so tampering would leave no trace that is reviewed
@@ -104,9 +105,14 @@ The IP allowlist option was rejected because GitHub-hosted runners use large and
 - Encryption at rest protects the state against access to the physical storage layer, not against an authenticated principal: the storage service decrypts the data for any authorized request. Confidentiality and integrity of the state therefore rely on access control.
 - Data-plane role assignments verified on 2026-10-21: three assignments, all scoped to the `tfstate` container (two `Storage Blob Data Contributor`, one `Storage Blob Data Reader`). No assignment exists at the storage account scope.
 - Follow-up actions:
-  - Send storage diagnostic logs for blob writes and deletions to Log Analytics, and alert on writes to the state outside pipeline runs (L6).
-  - Apply a `CanNotDelete` resource lock to the state storage account: versioning protects the content, not the account itself.
-  - Reduce the delete permissions of the CI apply identity on durable resources, so that a tampered state cannot make the pipeline destroy them (roadmap L4 technical note).
+  - Send storage diagnostic logs for blob writes and deletions to Log Analytics, and alert on writes to the state outside pipeline runs (L6). (Open, in backlog.)
+  - Apply a `CanNotDelete` resource lock to the state storage account: versioning protects the content, not the account itself. (Done: `CanNotDelete` lock on the resource group `rg-lp-tc-state-gwc-001`, verified on 2026-11-15.)
+  - Reduce the delete permissions of the CI apply identity on durable resources, so that a tampered state cannot make the pipeline destroy them (roadmap L4 technical note). (Open, tested in scenario S2.)
+- Review of 2026-11-15 (threat model, T3):
+  - The plan is not reviewed before apply: `terraform-dev-main.yml` runs `terraform plan` and `terraform apply -auto-approve tfplan` in the same job, with no approval gate. No preventive control currently prevents a tampered state from making the pipeline delete a resource, and writes to the state are not yet logged.
+  - The decision itself is unchanged: public network access is unrelated to the plan review.
+  - The follow-up action on the CI delete permissions on durable resources becomes the main remediation; it is tested in scenario S2.
+  - `prevent_destroy` would not mitigate this threat, because the targeted resource is absent from the code.
 - This decision must be revisited if:
   - the state starts containing secrets or data that must not be reachable from the public network;
   - a client, an auditor or the CSSF requires network isolation of the state;
@@ -115,3 +121,4 @@ The IP allowlist option was rejected because GitHub-hosted runners use large and
 - ADR-0007 applies the same reasoning to the container registry.
 - ADR-0008 defines the read-only identity used for pull requests.
 - ADR-0009 explains why the Key Vault, which stores secrets, is closed to the public network instead.
+- The threat model (`docs/security/threat-model.md`, threat T3) documents the state tampering scenario.
