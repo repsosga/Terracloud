@@ -37,7 +37,7 @@ owned by the tester; no real CI credential is exfiltrated or reused.
 
 ### 1.3 Approval mechanism
 
-This document is approved when PR #<number>, which introduces it, is merged
+This document is approved when PR #55, which introduces it, is merged
 into `main` after all required checks pass. No test action starts before that
 merge. Any change to scope, window or identities requires a new PR that
 increments the version and is merged before the change takes effect.
