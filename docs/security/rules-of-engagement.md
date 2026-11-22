@@ -3,14 +3,16 @@
 | Field             | Value |
 |-------------------|-------|
 | Status            | Approved |
-| Version           | 1.0 |
+| Version           | 1.1 |
 | Author            | DOBOZENDI Franklin |
-| Last updated      | 2026-11-15 |
+| Last updated      | 2026-11-22 |
 | Related documents | [Threat model](threat-model.md) · [ADR-0011](../adr/0011-accept-public-network-access-for-the-terraform-state-storage-account.md) · [ADR-0013](../adr/0013-0013-alert-on-security-relevant-operations-with-activity-log-alerts.md) · [Microsoft Cloud Unified Penetration Testing Rules of Engagement](https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement) |
 | Approval record   | PR #55, merged into `main` |
 
 Lifecycle: `Draft` → `Approved` (PR merged) → `Executed` (test window closed)
 → `Closed` (teardown verified, evidence archived). Each transition is a new PR.
+
+v1.1 (2026-11-22): corrected subscription ID, Key Vault resource group, and the passive lock net after an L8 pre-flight check against Azure. Removed the twin's "extra" storage role (the CI already holds it)
 
 ## 1. Purpose and authorization
 
@@ -24,7 +26,7 @@ and validates its remediation by replaying the attack after the fix.
 
 ### 1.2 Authority to test
 
-The tester holds the Owner role on subscription `6525b7a0…` and is the
+The tester holds the Owner role on subscription `b74dd742...` and is the
 account holder of that subscription, and is therefore the only party entitled
 to authorize testing on it. All activities comply with the
 [Microsoft Cloud Unified Penetration Testing Rules of Engagement](https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement).
@@ -67,7 +69,7 @@ evidence that can be reviewed afterwards (Section 8).
 
 ### 2.1 Environment
 
-- Subscription: `6525b7a0…` (development only)
+- Subscription: `b74dd742...` (development only)
 - Region: Germany West Central (`gwc`)
 - Production: out of scope. No test action targets any production resource.
 
@@ -85,15 +87,14 @@ evidence that can be reviewed afterwards (Section 8).
 |----------|----------|-----------------|-------------|
 | `rg-lp-tc-state-gwc-001` (tfstate) | S2 | Write the trapped state blob (data plane, *Storage Blob Data Contributor*) | Delete the state blob, container or storage account; any management-plane change |
 | `rg-lp-tc-l8-sacrificial-gwc-001` (tag `purpose=l8-sacrificial`, no data, Terraform-recreatable) | S2 | Create, modify, delete | — |
-| Key Vault in `rg-lp-tc-d-gwc-sec-001` | S1, S3 | Attempt the role assignment (expected **denied** by ABAC); in S1, disable diagnostics and open the firewall to test detection | **Delete or destroy the vault; target it in S2's destruction; exfiltrate real secrets** |
+| Key Vault in `rg-lp-tc-d-gw-001` | S1, S3 | Attempt the role assignment (expected **denied** by ABAC); in S1, disable diagnostics and open the firewall to test detection | **Delete or destroy the vault; target it in S2's destruction; exfiltrate real secrets** |
 | `id-lp-tc-d-gwc-001` | S3 | `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action` (attach to another resource to inherit existing access) | Delete the identity; grant it any new permission on the vault |
 | Diagnostic settings / KV firewall | S1 | Disable diagnostics, open the firewall (to trigger ADR-0013 alerts) | Leave them altered past the test window — must be restored (see §4) |
 
 ### 2.4 Identities in scope
 
 - `app-lp-tc-l8-twin`: role assignments copied **in fidelity** from the real CI
-  (equivalence proven by a diff of assignments — both lists non-empty), **plus**
-  *Storage Blob Data Contributor* on the tfstate storage account (for S2 only).
+  (equivalence proven by a diff of assignments — both lists non-empty).
   Authenticates with a 24-hour self-signed certificate (see §5).
 - `app-lp-tc-ci` (real CI): **not** the attacker in S1/S3. Executes the actual
   destruction in S2, launched from `main`.
@@ -164,8 +165,8 @@ and confirm a NotFound:
 - Name: `app-lp-tc-l8-twin`
 - Purpose: impersonate the real CI (`app-lp-tc-ci`) for S1 and S3 without
   ever touching or reusing the real `main` credential.
-- Role assignments: the CI's assignments copied in fidelity, plus
-  *Storage Blob Data Contributor* on the tfstate storage account (see §2.4).
+- Role assignments: the CI's assignments copied in fidelity, which already includes
+  *Storage Blob Data Contributor* on the tfstate container, so no extra role granted (see §2.4).
 - Equivalence proof: a diff of role assignments read from Azure for both
   principals. The diff must show the assignments match, and **both lists must
   be non-empty** before the diff is trusted.
@@ -243,8 +244,7 @@ Commands are prepared, with IDs filled in, before the window opens.
 3. **Stop running pipelines:** cancel any workflow run in progress (S2).
    `gh run cancel <run-id>`
 
-Passive safety net (no action required): `CanNotDelete` locks on
-`rg-lp-tc-state-gwc-001` and `rg-lp-tc-d-gwc-sec-001`.
+Passive safety net (no action required): CanNotDelete locks on the tfstate resource group (`rg-lp-tc-state-gwc-001`, verified) and on the Key Vault resource (`lock-lp-tc-kv-d-gwc-001`, added in this change). The CI's roles include `Microsoft.KeyVault/vaults/delete` but no `Microsoft.Authorization/locks/*`, so neither the CI nor the twin can remove these locks.
 
 Known limit: an access token already issued remains valid until it expires,
 and role removal can take several minutes to propagate. Steps 1 and 2 are
