@@ -16,7 +16,7 @@ resource "azurerm_key_vault" "kv_dev" {
   }
 }
 
-resource "azurem_key_vault" "key_vault" {
+resource "azurerm_management_lock" "key_vault" {
   name       = "lock-lp-tc-d-gwc-001"
   scope      = azurerm_key_vault.kv_dev.id
   lock_level = "CanNotDelete"
