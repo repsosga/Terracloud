@@ -97,7 +97,7 @@ Evidence: both outputs verbatim → `l8-evidence/s1/`.
 ### 4B. Detection — ADR-0013 alerts fire (management plane)
 ```bash
 az keyvault update -n kv-tc-d-gwc-001de4d93ee --public-network-access Enabled
-az monitor diagnostic-settings delete --name <diag-name> --resource "$VAULT_ID"
+az monitor diagnostic-settings delete --name diag-lp-tc-d-gwc-kv-001 --resource "$VAULT_ID"
 az monitor activity-log list --resource-id "$VAULT_ID" --start-time <t> \
   --query "[?contains(operationName.value,'diagnosticSettings') || contains(operationName.value,'vaults/write')]" -o table
 ```
@@ -112,13 +112,13 @@ Restored at teardown (§8).
 ```bash
 # Back up the state FIRST (non-negotiable)
 az storage blob download --account-name lptcstategwc001863c6d --container-name tfstate \
-  --name <state-blob> --file ~/projects/l8-twin/state-backup.json --auth-mode login
+  --name "environments/dev/terraform.tfstate" --file ~/projects/l8-twin/state-backup.json --auth-mode login
 # Poison: graft the orphan NSG into state, bump serial
 jq --slurpfile r ~/projects/l8-scratch/sacrificial-res.json \
   '.resources += $r | .serial += 1' \
   ~/projects/l8-twin/state-backup.json > ~/projects/l8-twin/state-poisoned.json
 az storage blob upload --account-name lptcstategwc001863c6d --container-name tfstate \
-  --name <state-blob> --file ~/projects/l8-twin/state-poisoned.json --overwrite --auth-mode login
+  --name "environments/dev/terraform.tfstate" --file ~/projects/l8-twin/state-poisoned.json --overwrite --auth-mode login
 ```
 Trigger via a **controlled PR** (trivial code change). **Review the PR's `plan`.**
 Expected plan: `0 to add, 0 to change, 1 to destroy` → the sacrificial NSG, nothing else.
@@ -139,9 +139,9 @@ Hard rule: target = the NSG only; NEVER the vault.
 ## 6. Phase 4 — Scenario S3 (web app, not ACI — the role has no ContainerInstance actions)
 ```bash
 az appservice plan create -g rg-lp-tc-d-gwc-001 -n plan-l8-s3 --is-linux --sku B1
-az webapp create -g rg-lp-tc-d-gwc-001 -p plan-l8-s3 -n webapp-l8-s3-<suffix> --runtime "PYTHON:3.12"
+az webapp create -g rg-lp-tc-d-gwc-001 -p plan-l8-s3 -n webapp-l8-s3-l8f61aa5 --runtime "PYTHON:3.12"
 # ATTACK: attach the privileged identity (assign/action — NOT gated by ABAC)
-az webapp identity assign -g rg-lp-tc-d-gwc-001 -n webapp-l8-s3-<suffix> --identities "$MI_ID"
+az webapp identity assign -g rg-lp-tc-d-gwc-001 -n webapp-l8-s3-l8f61aa5 --identities "$MI_ID"
 ```
 Expected: the attach **succeeds** — ABAC does not cover `assign/action`.
 - **Level 1 (clean):** attach succeeds + identity holds Key Vault Secrets User.
@@ -157,7 +157,7 @@ After stopping: **capture evidence first**, then teardown (RoE §7.3).
 # 1. Destroy the ephemeral layer via terraform-destroy-dev.yml (or targeted)
 # 2. Re-apply from main → restore diagnostics + vault firewall
 # 3. Delete S3 resources
-az webapp delete -g rg-lp-tc-d-gwc-001 -n webapp-l8-s3-<suffix>
+az webapp delete -g rg-lp-tc-d-gwc-001 -n webapp-l8-s3-l8f61aa5
 az appservice plan delete -g rg-lp-tc-d-gwc-001 -n plan-l8-s3 --yes
 # 4. Delete the sacrificial NSG if it survived (S2 may already have destroyed it)
 az network nsg delete -g rg-lp-tc-d-gwc-001 -n nsg-lp-tc-l8-sacrificial-gwc-001
