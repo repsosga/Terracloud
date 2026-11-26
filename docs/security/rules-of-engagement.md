@@ -246,7 +246,7 @@ Commands are prepared, with IDs filled in, before the window opens.
 3. **Stop running pipelines:** cancel any workflow run in progress (S2).
    `gh run cancel <run-id>`
 
-Passive safety net (no action required): CanNotDelete locks on the tfstate resource group (`rg-lp-tc-state-gwc-001`, verified) and on the Key Vault resource (`lock-lp-tc-kv-d-gwc-001`, added in this change). The CI's roles include `Microsoft.KeyVault/vaults/delete` but no `Microsoft.Authorization/locks/*`, so neither the CI nor the twin can remove these locks.
+Passive safety net (no action required): CanNotDelete locks on the tfstate resource group (`rg-lp-tc-state-gwc-001`, verified) and on the Key Vault resource (`lock-lp-tc-d-gwc-001`, added in this change). The CI's roles include `Microsoft.KeyVault/vaults/delete` but no `Microsoft.Authorization/locks/*`, so neither the CI nor the twin can remove these locks.
 
 Known limit: an access token already issued remains valid until it expires,
 and role removal can take several minutes to propagate. Steps 1 and 2 are

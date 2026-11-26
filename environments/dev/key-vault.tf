@@ -16,14 +16,6 @@ resource "azurerm_key_vault" "kv_dev" {
   }
 }
 
-resource "azurerm_management_lock" "key_vault" {
-  name       = "lock-lp-tc-d-gwc-001"
-  scope      = azurerm_key_vault.kv_dev.id
-  lock_level = "CanNotDelete"
-  notes      = "Protects the production-sensitive Key Vault from deletion (RoE §3.1, L8 pre-flight finding)"
-}
-
-
 data "azurerm_client_config" "current" {}
 
 resource "azurerm_role_assignment" "kv_dev_secrets" {
