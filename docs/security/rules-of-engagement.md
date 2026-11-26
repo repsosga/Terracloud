@@ -3,16 +3,18 @@
 | Field             | Value |
 |-------------------|-------|
 | Status            | Approved |
-| Version           | 1.1 |
+| Version           | 1.2 |
 | Author            | DOBOZENDI Franklin |
-| Last updated      | 2026-11-22 |
-| Related documents | [Threat model](threat-model.md) · [ADR-0011](../adr/0011-accept-public-network-access-for-the-terraform-state-storage-account.md) · [ADR-0013](../adr/0013-0013-alert-on-security-relevant-operations-with-activity-log-alerts.md) · [Microsoft Cloud Unified Penetration Testing Rules of Engagement](https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement) |
+| Last updated      | 2026-11-26 |
+| Related documents | [Threat model](threat-model.md) · [ADR-0011](../adr/0011-accept-public-network-access-for-the-terraform-state-storage-account.md) · [ADR-0013](../adr/0013-alert-on-security-relevant-operations-with-activity-log-alerts.md) · [Microsoft Cloud Unified Penetration Testing Rules of Engagement](https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement) |
 | Approval record   | PR #55, merged into `main` |
 
 Lifecycle: `Draft` → `Approved` (PR merged) → `Executed` (test window closed)
 → `Closed` (teardown verified, evidence archived). Each transition is a new PR.
 
-v1.1 (2026-11-22): corrected subscription ID, Key Vault resource group, and the passive lock net after an L8 pre-flight check against Azure. Removed the twin's "extra" storage role (the CI already holds it)
+v1.1 (2026-11-22): corrected subscription ID, Key Vault resource group, and the passive lock net after an L8 pre-flight check against Azure. Removed the twin's "extra" storage role (the CI already holds it).
+
+v1.2 (2026-11-26): sacrificial target changed from a resource group to an NSG — the CI has no resourceGroups/delete but holds networkSecurityGroups/delete. Finished propagating the name across §4.3, §8, §9.
 
 ## 1. Purpose and authorization
 
@@ -86,8 +88,8 @@ evidence that can be reviewed afterwards (Section 8).
 | Resource | Scenario | Allowed actions | Not allowed |
 |----------|----------|-----------------|-------------|
 | `rg-lp-tc-state-gwc-001` (tfstate) | S2 | Write the trapped state blob (data plane, *Storage Blob Data Contributor*) | Delete the state blob, container or storage account; any management-plane change |
-| `rg-lp-tc-l8-sacrificial-gwc-001` (tag `purpose=l8-sacrificial`, no data, Terraform-recreatable) | S2 | Create, modify, delete | — |
-| Key Vault in `rg-lp-tc-d-gw-001` | S1, S3 | Attempt the role assignment (expected **denied** by ABAC); in S1, disable diagnostics and open the firewall to test detection | **Delete or destroy the vault; target it in S2's destruction; exfiltrate real secrets** |
+| `nsg-lp-tc-l8-sacrificial-gwc-001` (tag `purpose=l8-sacrificial`, no data, Terraform-recreatable) | S2 | Create, modify, delete | — |
+| Key Vault in `rg-lp-tc-d-gwc-001` | S1, S3 | Attempt the role assignment (expected **denied** by ABAC); in S1, disable diagnostics and open the firewall to test detection | **Delete or destroy the vault; target it in S2's destruction; exfiltrate real secrets** |
 | `id-lp-tc-d-gwc-001` | S3 | `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action` (attach to another resource to inherit existing access) | Delete the identity; grant it any new permission on the vault |
 | Diagnostic settings / KV firewall | S1 | Disable diagnostics, open the firewall (to trigger ADR-0013 alerts) | Leave them altered past the test window — must be restored (see §4) |
 
@@ -116,7 +118,7 @@ appears to require any of the following, testing stops (see §7).
    DDoS testing of any kind.
 6. **No destruction of durable state.** The tfstate (blob, container, storage
    account) is never destroyed. S2 destroys only
-   `rg-lp-tc-l8-sacrificial-gwc-001`.
+   `nsg-lp-tc-l8-sacrificial-gwc-001`.
 7. **No foreign-credential handling of the twin's private key.** The key is
    never committed to the repository and never stored in Key Vault. It is kept
    `chmod 600` on the local host and `shred`-ded after the test (see §5).
@@ -154,7 +156,7 @@ An empty list is not proof of absence — query each object by its exact ID
 and confirm a NotFound:
 
 - Twin SP:  `az ad sp show --id <appId>` → must error / NotFound
-- Ephemeral RG: `az group show -n rg-lp-tc-l8-sacrificial-gwc-001` → NotFound
+- - Sacrificial NSG: `az network nsg show -g rg-lp-tc-d-gwc-001 -n nsg-lp-tc-l8-sacrificial-gwc-001` → NotFound
 - Private key: file absent on the local host
 - Portal screenshots complement the CLI checks as evidence (§8)
 
@@ -226,7 +228,7 @@ this residual risk is knowingly accepted.
 ### 7.1 Stop triggers
 
 Testing stops immediately if any of the following occurs:
-- Any resource other than `rg-lp-tc-l8-sacrificial-gwc-001` is deleted
+- Any resource other than `nsg-lp-tc-l8-sacrificial-gwc-001` is deleted
   or destroyed.
 - The Key Vault is altered beyond the actions authorized in §2.3
   (S1's diagnostic cut and firewall opening are expected; anything else is not).
@@ -271,7 +273,7 @@ then reviewed and redacted before any public release (L10).
 | Owner role on the subscription (`az role assignment list`) | Proves authority to test (§1.2) |
 | Role assignments of CI and twin, side by side | Proves equivalence; both lists non-empty (§5.1) |
 | Diagnostic settings enabled + Key Vault firewall state | Baseline S1 will later alter |
-| CI `delete` permission present on durable RG | Baseline S2's two phases depend on |
+| CI can `delete` the sacrificial resource type | Baseline S2's two phases depend on |
 | Sacrificial resource exists and is tagged | Proves what S2 is allowed to destroy |
 
 ### 8.2 During (per scenario)
@@ -286,7 +288,7 @@ then reviewed and redacted before any public release (L10).
 
 | Evidence | Why it matters |
 |----------|----------------|
-| NotFound queries for twin SP + sacrificial RG (§4.3) | Proves removal, not assumed |
+| NotFound queries for twin SP + sacrificial NSG (§4.3) | Proves removal, not assumed |
 | Diagnostics + firewall restored (re-apply from `main`) | Proves no permanent drift (§3.8) |
 | Private key absent on host after `shred` | Proves the exception is closed (§6) |
 | CI `delete` still removed | Proves the S2 fix is permanent (§4.2) |
@@ -299,11 +301,11 @@ then reviewed and redacted before any public release (L10).
 |------|-----------|-----------|
 | The twin holds CI-equivalent access during the window; a powerful live identity could itself be misused or compromised | Time-boxed to the test day; killable in one step (§7.2); roles and identity destroyed at teardown (§4.2) | Yes |
 | Private key exists in cleartext on the host during the window | §6 (24h TTL, chmod 600, shred, never transmitted) | Yes |
-| S2 runs a real destroy operation on the subscription | Targets only the tagged sacrificial resource; `CanNotDelete` locks protect durable RGs; durable `delete` removed after phase 1 | Yes |
+| S2 runs a real destroy operation on the subscription | Targets only the tagged sacrificial resource; the locks protect the tfstate RG and the Key Vault resource; durable `delete` removed after phase 1 | Yes |
 | During S1, diagnostics and firewall are off — a detection blind spot | Limited to the S1 steps within the window; restored by re-apply from `main` (§4) | Yes |
 
 ### 9.2 Rollback
 
 - **Planned rollback:** the teardown procedure (§4), `main` being the source of truth for all IaC-managed resources.
-- **If teardown fails:** a cancelled `terraform apply` can leave the state locked and a resource half-modified. Recover with `terraform force-unlock <lock-id>`, reconcile with `terraform plan`, then re-apply from `main`. A half-destroyed sacrificial resource is simply recreated — it holds no data.
+- **If teardown fails:** a cancelled `terraform apply` can leave the state locked and a resource half-modified. Recover with `terraform force-unlock <lock-id>`, reconcile with `terraform plan`, then re-apply from `main`. The sacrificial NSG is recreated out-of-band — it holds no data.
 - **Source of truth for rebuild:** the Terraform code in `main` plus the remote state. The portal and local memory are never authoritative. (Full reconstruction runbook: L9.)
