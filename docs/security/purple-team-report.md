@@ -5,15 +5,15 @@
 | Field | Value |
 |---|---|
 | Document | `docs/security/purple-team-report.md` |
-| Version | 0.9 — Draft |
-| Status | Draft — pending review |
+| Version | 1.0 — |
+| Status | Final |
 | Classification | Public — sanitised (identifiers truncated or replaced by placeholders) |
 | Author | DOBOZENDI Franklin |
 | Execution window | Not fixed in advance: ROE v1.2 §4.1 left the date as a placeholder. Recorded: 2026-11-26T21:35:52Z (first milestone) → 2026-11-27T00:44:27Z (window closed), per `window.log` |
 | Post-teardown verification | 2026-11-30T21:42:55Z (run `20261130T214255Z`, including lock check) |
 | Rules of engagement | `docs/security/rules-of-engagement.md` v1.2 (Approved) |
 | Related documents | `docs/runbooks/l8-purple-team-execution.md`, ADR-0008 (read-only plan identity), ADR-0011 (state storage lock), ADR-0013 (security alerting) |
-| Tooling version | `scripts/l8/` at commit [TODO: SHA of the as-executed scripts] |
+| Tooling version | `scripts/l8/` at commit 1e61462 |
 
 **Redaction convention.** Subscription and tenant IDs are replaced by `<SUB>` and `<TENANT>`. Object IDs are truncated to their first 8 characters (`8f9e8b9f…`). Random resource-name suffixes are replaced by `<sfx>`. Unredacted evidence is kept outside the repository (Section 4.4).
 
@@ -343,7 +343,7 @@ The absence of a plan approval gate is the missing preventive control of the F4 
 - **Description:** See Section 6.4.
 - **Impact:** For about two days, a deleted identity kept six privileged assignments and could be restored with them. These included write access to the Terraform state, the precondition of S2.
 - **Recommendation:** Follow runbook §8 in this order: remove the role assignments first (with the lock procedure), then hard-delete the identity (soft delete plus recycle bin purge), then verify. Make `verify-teardown.sh` FAIL 0, including the lock check, the exit criterion of every teardown.
-- **Status:** Remediated 2026-11-29. Runbook update pending (PR [TODO]).
+- **Status:** Remediated 2026-11-29. Runbook update pending (PR #58).
 
 ### F10 — The twin shares custom role definitions with the reference
 
@@ -410,7 +410,7 @@ Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), wh
 - **Kill-switch.** Prepared, not dry-run, not used. A stop trigger was met during S1-A and testing continued without the new approval the ROE requires (Section 3, deviation 4).
 - **ROE evidence partly collected.** ROE §8.2 required proof that the inherited vault access works in S3: the evidence shows the access exists (the identity's role on the vault), not that it was exercised. ROE §4.1 never fixed the window date. The baseline required by ROE §8.1 is incomplete: `before/` holds the CI role list and the Owner proof (both from 2026-11-16, ten days before the window) and the vault diagnostics and firewall state, but not the twin's role list or the sacrificial NSG's tag. The grafted state files of S2 were shredded on 2026-11-29 because they held plaintext values; the trapped-state write is now evidenced only by the plan in the CI job log. The evidence manifest was generated after the fact (Section 4.4).
 - **Detection data.** Entra ID service principal sign-in logs were not available: the tenant has no paid Entra ID licence (Free tier), and these logs require Entra ID P1. The non-use of the dormant foothold rests on the Azure Activity Log, which records control-plane operations only. Data-plane reads (vault secrets, state blob) would require the vault `AuditEvent` logs and the state storage account logs, which were not queried. The Entra ID audit log is kept 7 days on the Free tier; the relevant entries were exported to the evidence folder.
-- **Tooling.** The scripts are versioned at [TODO: commit]. The fixes described as backlog items are not deployed.
+- **Tooling.** The scripts are versioned at 1e61462 (`scripts/l8/`, as executed). The fixes described as backlog items are not deployed.
 
 ---
 
