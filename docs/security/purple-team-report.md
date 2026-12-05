@@ -7,7 +7,7 @@
 | Document | `docs/security/purple-team-report.md` |
 | Version | 1.0 — |
 | Status | Final |
-| Classification | Public — sanitised (identifiers truncated or replaced by placeholders) |
+| Classification | Public — sanitized (identifiers truncated or replaced by placeholders) |
 | Author | DOBOZENDI Franklin |
 | Execution window | Not fixed in advance: ROE v1.2 §4.1 left the date as a placeholder. Recorded: 2026-11-26T21:35:52Z (first milestone) → 2026-11-27T00:44:27Z (window closed), per `window.log` |
 | Post-teardown verification | 2026-11-30T21:42:55Z (run `20261130T214255Z`, including lock check) |
