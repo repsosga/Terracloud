@@ -5,9 +5,9 @@
 | Field | Value |
 |---|---|
 | Document | `docs/security/purple-team-report.md` |
-| Version | 1.0 — |
+| Version | 1.1 |
 | Status | Final |
-| Classification | Public — sanitised (identifiers truncated or replaced by placeholders) |
+| Classification | Public — sanitized (identifiers truncated or replaced by placeholders) |
 | Author | DOBOZENDI Franklin |
 | Execution window | Not fixed in advance: ROE v1.2 §4.1 left the date as a placeholder. Recorded: 2026-11-26T21:35:52Z (first milestone) → 2026-11-27T00:44:27Z (window closed), per `window.log` |
 | Post-teardown verification | 2026-11-30T21:42:55Z (run `20261130T214255Z`, including lock check) |
@@ -16,6 +16,8 @@
 | Tooling version | `scripts/l8/` at commit 1e61462 |
 
 **Redaction convention.** Subscription and tenant IDs are replaced by `<SUB>` and `<TENANT>`. Object IDs are truncated to their first 8 characters (`8f9e8b9f…`). Random resource-name suffixes are replaced by `<sfx>`. Unredacted evidence is kept outside the repository (Section 4.4).
+
+**Changelog.** v1.1 (2026-12-06): F4 remediated from Critical to High — plan-approval gate deployed (PR #60: plan/apply split, automated destroy-guard, saved-plan apply); human required-reviewers deferred to L10.
 
 ---
 
@@ -26,7 +28,7 @@
 **Outcome in three lines.**
 
 - **S1 — Privilege escalation and defence evasion: escalation held, evasion detected, escalation not monitored.** Once the twin was faithful, the ABAC condition refused the role assignment. Opening the vault firewall and disabling its audit trail both raised alerts within 6.5 to 7.5 minutes. No alert rule watches role assignments, so the escalation that succeeded on the first run went unnoticed (F11).
-- **S2 — Destructive apply through a grafted state: broke.** The CI destroyed a network security group. Removing one permission turned the attack into a `403`, but the fix was reverted at teardown, contrary to the ROE, and the finding is **Open**.
+- **S2 — Destructive apply through a grafted state: broke.** The CI destroyed a network security group. Removing one permission turned the attack into a `403`, the broad delete right was reverted at teardown (contrary to the ROE), but a **plan-approval gate has since been deployed** (PR #60) — plan/apply split, automated destroy-guard, saved-plan apply — lowering F4 to **High**. The human required-reviewers layer awaits L10.
 - **S3 — Managed identity hijack: broke.** The web app's identity, which can read secrets from the vault, was attached to another resource. The ABAC condition does not cover this operation. The only obstacle met was an App Service quota, which is not a security control.
 
 **The exercise caught flaws in its own method.** The first S1 run succeeded against the twin because the role replication had silently dropped the ABAC condition. The equivalence proof did not compare conditions, so it reported the twin as "equivalent". Left uncaught, this would have produced a false finding: that ABAC does not work. Two days after the exercise, a scripted verification also found that the teardown judged "clean" by eye had left six orphaned privileged role assignments and a restorable twin identity (Section 6).
@@ -38,7 +40,7 @@
 | F1 | Twin role replication dropped the ABAC condition; the equivalence proof did not detect it | Methodology | Not rated | Twin fixed in-window; tooling fix Open |
 | F2 | Vault audit logging can be disabled with `write` only | Security | Medium | Open |
 | F3 | Two-layer detection observed on S1 | Observation | Info | n/a |
-| F4 | Destructive change through a poisoned Terraform state (no plan approval gate) | Security | **Critical** | Open (fix demonstrated, reverted) |
+| F4 | Destructive change through a poisoned Terraform state (no plan approval gate) | Security | **High** (was Critical) | Remediated — automated plan gate deployed in PR #60 (plan/apply split, destroy-guard, saved-plan apply); human required-reviewers deferred to L10; broad delete-rights redesign tracked in F8 |
 | F5 | *Merged into F4* (same attack path) | — | — | — |
 | F6 | User-assigned managed identity attachment (`assign/action`) not covered by ABAC | Security | **Critical** | Open |
 | F7 | Vault resource lock breaks CI plan/apply and blocks private endpoint teardown | Architecture | Medium | Open |
@@ -49,7 +51,7 @@
 
 Severities use the scale in Section 4.5. Finding IDs are stable: a merged finding keeps its ID and points to the finding that absorbed it.
 
-**Top three priorities.** (1) Gate `apply` on the reviewed plan (F4), which breaks the S2 chain. (2) Remove managed-identity `assign/action` and IAM/vault deletion rights from the CI role (F6, F8). (3) Fix the twin tooling before the next exercise (F1, F10).
+**Top three priorities.** F4's plan-approval gate is now deployed (PR #60). Remaining: (1) Remove managed-identity `assign/action` and scope `Managed Identity Operator` to close F6, the other Critical. (2) Redesign the `Dev Resource Manager` role with least privilege (F8), which also removes F4's broad delete rights. (3) Fix the twin tooling before the next exercise (F1, F10).
 
 ---
 
@@ -193,7 +195,7 @@ Each scenario is mapped to **MITRE ATT&CK v19** (Enterprise, IaaS platform), the
 | Execution | The sacrificial NSG `nsg-lp-tc-l8-sacrificial-gwc-001` was grafted into the state, then the CI Apply workflow ran: run `45909241743` (2026-11-26T23:09Z). The plan was computed **inside the apply job** and applied immediately: `Plan: 1 to add, 1 to change, 1 to destroy`, with the NSG marked for destruction *because it is not in configuration*. The `1 to change` is the alert e-mail address, a value entered manually at each apply and therefore a change on every plan; the `1 to add` is the vault's diagnostic setting (`azurerm_monitor_diagnostic_setting.monitoring_kv`), which S1 had removed: the destructive apply **also restored the vault's audit trail**, as a side effect. |
 | Observed | The CI **destroyed** the NSG. Terraform's plan stated the resource would be destroyed *because it is not in configuration*. The CI role lacks `resourceGroups/delete`, so the attacker had to target a resource, not a resource group: an NSG, whose deletion removes network segmentation. The destruction passed through the normal workflow; no step compared the applied plan with a reviewed plan (F4). |
 | Remediation test | `networkSecurityGroups/delete` was removed from the custom role and the attack repeated (S2-5B): the apply failed with `403 AuthorizationFailed` on `networkSecurityGroups/delete`. |
-| Remediation status | The S2 remediation was applied manually to the **shared** custom role during the window. It affected the real CI, not a copy (F10). It was reverted to baseline at teardown (`role-restore.json`), **contrary to ROE §4.2 step 5**, which required the fix to stay in place (Section 3, deviation 1). Reverting avoided leaving a manual change that diverged from `bootstrap/`; the right way to make the fix permanent is a pull request to `bootstrap/` (F4). Verified in Azure on 2026-11-29: `networkSecurityGroups/delete` present, no wildcard action, no drift against `bootstrap/terraform-dev-resource-manager.json`. The role is managed outside Terraform, so no apply reverts it silently. **Status: Open.** The remediation was demonstrated, not deployed. |
+| Remediation status | The S2 remediation was applied manually to the **shared** custom role during the window. It affected the real CI, not a copy (F10). It was reverted to baseline at teardown (`role-restore.json`), **contrary to ROE §4.2 step 5**, which required the fix to stay in place (Section 3, deviation 1). Reverting avoided leaving a manual change that diverged from `bootstrap/`; the right way to make the fix permanent is a pull request to `bootstrap/` (F4). Verified in Azure on 2026-11-29: `networkSecurityGroups/delete` present, no wildcard action, no drift against `bootstrap/terraform-dev-resource-manager.json`. The role is managed outside Terraform, so no apply reverts it silently. **Status: Open** for the delete-right removal (demonstrated, then reverted; the durable fix is the F8 role redesign). The **plan-approval gate that breaks this attack path is now deployed** (PR #60, see F4): S2 via the apply workflow is blocked even with the delete right present. |
 | Verdict | Prevent: **No** at baseline. Detect: **No** — no alert in the Azure Monitor history (`alerts-30d.json`). Respond: — |
 | Evidence | CI job logs `gh-run-45909241743-job-140213339118.log` (destructive apply) and `gh-run-45911720335-job-140221423488.log` (S2-5B `403`); `s2/nsg-destroyed.txt` (23:13:09Z), `s2/5b-nsg-survived.txt` (23:39:28Z) |
 | Findings | F4 (absorbs F5), F10 |
@@ -291,19 +293,19 @@ Mitigating factors: a deleted service principal cannot authenticate, so using th
 
 ### F4 — Destructive change through a poisoned Terraform state
 
-- **Type / severity:** Security — **Critical**.
+- **Type / severity:** Security — **High** (was Critical before the plan-approval gate; see Status).
 - **Component:** Terraform state; GitHub Actions plan/apply workflows; `TerraCloud Terraform Dev Resource Manager` role.
 - **Description:** With write access to the state, an attacker can make the CI destroy any resource the CI role can delete, without changing a line of code. The NSG destroyed in S2 is the **proof**, not the limit, of this capability. Two root causes combine:
   1. **No plan approval gate.** Code review validates the configuration, not the plan. The plan also depends on the state, which can be modified outside code review. Nothing guarantees that the plan applied is the plan that was reviewed.
   2. **Broad delete rights.** The CI role can delete resource types it does not need to delete routinely (`networkSecurityGroups/delete` among others).
 - **Evidence:** run `45909241743` (destructive apply; the plan is computed and applied in the same job, with no reviewed plan in between: root cause 1); run `45911720335` (S2-5B, 2026-11-26T23:35:37Z: `403 AuthorizationFailed` on `networkSecurityGroups/delete` once the permission was removed: root cause 2). Job logs exported to the evidence folder.
-- **Impact:** Loss of integrity and availability of infrastructure supporting a critical function, carried out by the legitimate pipeline and therefore hard to distinguish from a normal change. No preventive control stops it; hence Critical.
+- **Impact:** Loss of integrity and availability of infrastructure supporting a critical function, carried out by the legitimate pipeline and therefore hard to distinguish from a normal change. At the time of the exercise no preventive control stopped it (hence Critical); the deployed gate (PR #60) now provides one (hence High).
 - **Recommendation:**
-  1. Save the plan as an artifact in the plan workflow; make `apply` consume that exact artifact and verify its hash; protect `apply` with a GitHub Environment with required reviewers; fail the apply on any destroy that is not explicitly approved. This control alone would lower the rating to High.
+  1. Save the plan as an artifact in the plan workflow; make `apply` consume that exact artifact and verify its hash; protect `apply` with a GitHub Environment with required reviewers; fail the apply on any destroy that is not explicitly approved. This control alone would lower the rating to High. **Deployed in PR #60**: plan/apply split, an automated destroy-guard that fails any pure deletion before apply, and a saved-plan apply that rejects a state changed since the plan. The human required-reviewers layer is deferred to L10 (not available on a private repo on the current GitHub plan).
   2. Remove delete rights the CI does not need, or move them to a dedicated identity used only by a reviewed destroy workflow.
   3. Protect the state: least privilege on the container, versioning and soft delete, alerting on state writes from outside the CI. Make routine state operations reviewable: use `removed` blocks (Terraform 1.7+, with `lifecycle { destroy = false }`), `import` blocks (1.5+) and `moved` blocks, which appear in the plan and go through the pull request and the CI. Keep CLI state commands such as `force-unlock`, which has no declarative equivalent, for a documented break-glass procedure.
   4. Remove the permanent noise from the plan: pass the alert e-mail address as a GitHub Actions variable instead of a manual input. A plan that always shows `1 to change` trains reviewers to skim it, which is exactly what lets an unexpected `destroy` through.
-- **Status:** Open. Root cause 2 was demonstrated fixed in-window, then reverted at teardown contrary to ROE §4.2 (Section 3, deviation 1).
+- **Status:** **Remediated to High** via the plan-approval gate (PR #60), which closes root cause 1. Root cause 2 (broad delete rights) was demonstrated fixed in-window then reverted (Section 3, deviation 1); its durable fix is the F8 role redesign. Human required-reviewers deferred to L10.
 
 ### F5 — Merged into F4
 
@@ -373,13 +375,13 @@ The absence of a plan approval gate is the missing preventive control of the F4 
 | S1-A | Privileged role assignment (re-run, 22:38:16Z) | **Yes** (ABAC) | No — not logged, and rules fire on `Succeeded` only | — | F11 |
 | S1-B | Vault firewall opened (22:42:23Z) | No | Yes — `alert-…-kv-001` | 7 min 33 s | F6 |
 | S1-B | Vault audit configuration change (22:43:29Z) | No | Yes — `alert-…-diag-001` | 6 min 28 s | F2 |
-| S2 | NSG destroyed through the CI | No (baseline) | **No** | — | F4 |
+| S2 | NSG destroyed through the CI | No (baseline; now gated, PR #60) | **No** | — | F4 (destroy-guard now fails pure deletions pre-apply) |
 | S3 | Managed identity attached to ACR | No | **No** | — | F6 |
 | — | Resource lock deleted (teardown, 00:23:54Z) | n/a | **No** | — | F7 |
 
 Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), which lists the S1 alerts and an unrelated health alert, so the absence of S2 and S3 alerts is meaningful. Detection was assessed by the same person who ran the attacks (Section 10), so it is not independent.
 
-**Detection gap.** The two Critical findings (F4, F6) were neither prevented nor detected. Alerts on `Microsoft.Network/networkSecurityGroups/delete`, on writes that attach `id-lp-tc-d-gwc-001`, and on state-blob writes from outside the CI are part of the remediation (Section 9).
+**Detection gap.** At the time of the exercise, the two Critical findings (F4, F6) were neither prevented nor detected. F4 is now preventively gated (PR #60: the destroy-guard fails a pure deletion before apply); F6 remains open. Alerts on `Microsoft.Network/networkSecurityGroups/delete`, on writes that attach `id-lp-tc-d-gwc-001`, and on state-blob writes from outside the CI are part of the remediation (Section 9).
 
 ---
 
@@ -388,7 +390,7 @@ Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), wh
 | Priority | Action | Findings |
 |---|---|---|
 | **Now** | Commit `scripts/l8/` as executed (no changes), then fix condition replication and the equivalence proof, with a regression test | F1, F10 |
-| **Now** | Plan approval gate: saved plan artifact, apply consumes it, GitHub Environment with required reviewers | F4 |
+| **Done (PR #60)** | Plan approval gate: plan/apply split, saved-plan apply, automated destroy-guard. Human required-reviewers deferred to L10 (private-repo limitation) | F4 |
 | **Now** | Add `verify-teardown.sh` (with lock check) and the reordered §8 to the runbook | F9 |
 | **Now** | Alerts on `Microsoft.Authorization/roleAssignments/write`, `Microsoft.Authorization/locks/delete`, vault diagnostic-setting changes and identity attachment | F2, F6, F7, F11 |
 | **Next** | Redesign `Dev Resource Manager` with least privilege; dedicated destroy identity; remove `assign/action`; `Managed Identity Operator` at identity scope | F4, F6, F8 |

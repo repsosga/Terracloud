@@ -2,7 +2,7 @@
 
 | Field             | Value |
 |-------------------|-------|
-| Status            | Approved |
+| Status            | Executed |
 | Version           | 1.2 |
 | Author            | DOBOZENDI Franklin |
 | Last updated      | 2026-11-26 |
