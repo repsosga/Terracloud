@@ -38,7 +38,7 @@ data "azurerm_user_assigned_identity" "webapp" {
 
 resource "azurerm_resource_group_policy_assignment" "deny_webapp_mi_attach" {
   name                 = "deny-webapp-mi-attach"
-  resource_group_id    = azurerm_resource_group.dev.id
+  resource_group_id    = data.azurerm_resource_group.dev.id
   policy_definition_id = azurerm_policy_definition.deny_webapp_mi_attach.id
 
   parameters = jsonencode({

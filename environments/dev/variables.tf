@@ -19,9 +19,3 @@ variable "ci_sp_object_id" {
   description = "The object ID of the CI service principal"
   type        = string
 }
-
-variable "sanctioned_webapp_name" {
-  description = "The name of the sanctioned web app"
-  type        = string
-  default     = "webapp-lp-tc-d-gwc-001de4d93ee"
-}
