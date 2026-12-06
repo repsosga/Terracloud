@@ -27,6 +27,15 @@ resource "azurerm_policy_definition" "deny_webapp_mi_attach" {
   })
 }
 
+data "azurerm_resource_group" "dev" {
+  name = "rg-lp-tc-d-gwc-001"
+}
+
+data "azurerm_user_assigned_identity" "webapp" {
+  name                = "id-lp-tc-d-gwc-001"
+  resource_group_name = "rg-lp-tc-d-gwc-001"
+}
+
 resource "azurerm_resource_group_policy_assignment" "deny_webapp_mi_attach" {
   name                 = "deny-webapp-mi-attach"
   resource_group_id    = azurerm_resource_group.dev.id
@@ -34,7 +43,7 @@ resource "azurerm_resource_group_policy_assignment" "deny_webapp_mi_attach" {
 
   parameters = jsonencode({
     effect               = { value = "Audit" }
-    protectedIdentityId  = { value = azurerm_user_assigned_identity.webapp_dev_identity.id }
-    sanctionedWebAppName = { value = "webapp-lp-tc-d-gwc-001de4d93ee" }
+    protectedIdentityId  = { value = data.azurerm_user_assigned_identity.webapp.id }
+    sanctionedWebAppName = { value = var.sanctioned_webapp_name }
   })
 }

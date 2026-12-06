@@ -9,7 +9,7 @@
 .terraform/
 
 # Variable files
-.tfvars
+*.tfvars
 *.tfvars.json
 
 # Crash logs
