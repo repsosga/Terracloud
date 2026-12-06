@@ -35,6 +35,6 @@ resource "azurerm_resource_group_policy_assignment" "deny_webapp_mi_attach" {
   parameters = jsonencode({
     effect               = { value = "Audit" }
     protectedIdentityId  = { value = azurerm_user_assigned_identity.webapp_dev_identity.id }
-    sanctionedWebAppName = { value = "webapp-lp-tc-d-gwc-001de4d93ee" } 
+    sanctionedWebAppName = { value = "webapp-lp-tc-d-gwc-001de4d93ee" }
   })
 }
