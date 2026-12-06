@@ -82,3 +82,14 @@ resource "azurerm_role_assignment" "webapp_metrics_publisher" {
   principal_id         = azurerm_user_assigned_identity.webapp_dev_identity.principal_id
   principal_type       = "ServicePrincipal"
 }
+
+data "azuread_service_principal" "ci" {
+  display_name = "app-lp-tc-ci"
+}
+
+resource "azurerm_role_assignment" "ci_attach_webapp_mi" {
+  scope                = azurerm_user_assigned_identity.webapp_dev_identity.id
+  role_definition_name = "Managed Identity Operator"
+  principal_id         = data.azuread_service_principal.ci.object_id
+  principal_type       = "ServicePrincipal"
+}

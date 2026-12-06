@@ -29,9 +29,6 @@
         "Microsoft.Authorization/roleAssignments/delete",
 
         "Microsoft.ManagedIdentity/userAssignedIdentities/read",
-        "Microsoft.ManagedIdentity/userAssignedIdentities/write",
-        "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
-        "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
 
         "Microsoft.KeyVault/vaults/read",
         "Microsoft.KeyVault/vaults/write",
