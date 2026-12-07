@@ -12,8 +12,8 @@ concurrency:
 
 env:
   TF_VAR_alert_email_address: ${{ secrets.ALERT_EMAIL_ADDRESS }}
-  ARM_USE_OIDC: "true"
-  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_USE_OIDC: "false"
+  ARM_USE_CLI: "true"
   ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
