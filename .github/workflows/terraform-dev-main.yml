@@ -74,11 +74,6 @@ jobs:
     environment: Plan reviewer      # ← nom EXACT de l'environment que tu as créé
     steps:
       - uses: actions/checkout@v4
-      - name: Download plan artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: tfplan
-          path: environments/dev
       - name: Azure login (OIDC, write identity)
         uses: azure/login@v3
         with:
@@ -91,6 +86,19 @@ jobs:
         run: >
           terraform init
           -backend-config="use_azuread_auth=true"
-      - name: Terraform apply (saved plan, no re-plan)
+      - name: Terraform plan (apply job, même session CLI)
         working-directory: environments/dev
-        run: terraform apply -input=false tfplan
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan.apply
+
+      - name: Destroy guard
+        working-directory: environments/dev
+        run: |
+          terraform show -json tfplan.apply > plan.json
+          if jq -e '.resource_changes[]? | select(.change.actions == ["delete"])' plan.json > /dev/null; then
+            echo "::error::Le plan contient des suppressions — apply bloqué"
+            exit 1
+          fi
+
+      - name: Terraform apply
+        working-directory: environments/dev
+        run: terraform apply -input=false tfplan.apply
