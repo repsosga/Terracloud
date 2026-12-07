@@ -90,10 +90,7 @@ jobs:
         working-directory: environments/dev
         run: >
           terraform init
-          -backend-config="use_oidc=true"
           -backend-config="use_azuread_auth=true"
-          -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
-          -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
       - name: Terraform apply (saved plan, no re-plan)
         working-directory: environments/dev
         run: terraform apply -input=false tfplan
