@@ -1,0 +1,51 @@
+# Backlog
+
+Out-of-scope findings captured during ongoing work. An item lands here instead
+of being handled on the spot, and is picked up only once the current objective
+is closed.
+
+## IAM and RBAC
+
+- [ ] Check the ABAC condition on the CI's `TerraCloud Terraform Dev Resource Manager`
+      assignment: the role holds `roleAssignments/write` and `roleAssignments/delete`
+      on the dev resource group, which is a privilege escalation path without a condition.
+- [ ] Manage role definitions in Terraform (`azurerm_role_definition`): a role
+      definition managed outside Terraform eventually drifts.
+- [ ] F8: `TerraCloud Terraform RG Manager` and `TerraCloud Terraform Policy Manager`
+      are assigned at subscription scope.
+- [ ] Remove the legacy name-based federated identity credentials; add an immutable
+      `:pull_request` federated credential on the read app (`app-lp-tc-ci-plan`).
+- [ ] Move the web app identity into `bootstrap/` (L9, `removed` / `import` blocks).
+
+## CI/CD
+
+- [ ] Add `concurrency` groups to every workflow that touches the dev state.
+- [ ] F4 decision: return to the saved plan? Root cause understood: a saved plan
+      embeds the backend configuration (the plan job's `-backend-config`, i.e. OIDC
+      as the read app). Fix: init the plan job with `use_azuread_auth=true` only.
+- [ ] Align the local Terraform CLI version with the CI version and tighten
+      `required_version` (currently `>= 1.6`) in every root.
+
+## Governance
+
+- [ ] Harden the F6 policy against reuse of the web app name during the FinOps
+      teardown window.
+- [ ] Rename the vault lock to match ADR 0004 (`lock-lp-tc-d-gwc-kv-001`).
+
+## Documentation
+
+- [ ] ADR "Federated credentials with immutable OIDC subjects".
+- [ ] ADR "Plan/apply identity split with saved plans".
+
+## Existing L8 backlog
+
+- [ ] Tooling for F1 and F10.
+- [ ] Alerts for F2, F7 and F11.
+- [ ] Key Vault diagnostic settings and purge protection.
+- [ ] Rules of Engagement lifecycle.
+- [ ] Notion.
+
+## Later phases
+
+- [ ] L9: RTO and rebuild.
+- [ ] L10: gitleaks, masked IDs, GitHub history, public repository.

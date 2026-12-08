@@ -4,8 +4,6 @@
     "Description": "Manage Lumina Pay resources created in dev environment",
     "Actions": [
         "Microsoft.ContainerRegistry/registries/read",
-        "Microsoft.ContainerRegistry/registries/write",
-        "Microsoft.ContainerRegistry/registries/delete",
         "Microsoft.ContainerRegistry/registries/operationStatuses/read",
 
         "Microsoft.Web/serverfarms/read",
