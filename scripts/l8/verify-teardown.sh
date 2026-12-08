@@ -272,7 +272,7 @@ fi
 
 # ---------------------------------------------------------------------------
 section "8. Resource locks restored (name, level, scope)"
-EXPECTED_LOCKS="${EXPECTED_LOCKS:-lock-lp-tc-d-gwc-001=/vaults/kv-tc-d-gwc-001de4d93ee lock-lp-tc-state-gwc-001=/resourcegroups/rg-lp-tc-state-gwc-001 lock-lp-tc-d-gwc-sec-001=/resourcegroups/rg-lp-tc-d-gwc-sec-001}"
+EXPECTED_LOCKS="${EXPECTED_LOCKS:-lock-lp-tc-d-gwc-kv-001=/vaults/kv-tc-d-gwc-001de4d93ee lock-lp-tc-state-gwc-001=/resourcegroups/rg-lp-tc-state-gwc-001 lock-lp-tc-d-gwc-sec-001=/resourcegroups/rg-lp-tc-d-gwc-sec-001}"
 if ! az lock list -o json > "$OUT/locks.json" 2>>"$LOG"; then
   fail "cannot list locks — section not usable"
 else

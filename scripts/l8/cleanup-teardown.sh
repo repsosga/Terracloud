@@ -20,7 +20,7 @@ TWIN_DIR="${TWIN_DIR:-$HOME/projects/l8-twin}"
 TWIN_ENV="${TWIN_ENV:-$TWIN_DIR/twin-ids.env}"
 VAULT_NAME="${VAULT_NAME:-kv-tc-d-gwc-001de4d93ee}"
 VAULT_RG="${VAULT_RG:-rg-lp-tc-d-gwc-001}"
-LOCK_NAME="${LOCK_NAME:-lock-lp-tc-d-gwc-001}"
+LOCK_NAME="${LOCK_NAME:-lock-lp-tc-d-gwc-kv-001}"
 TWIN_DISPLAY="${TWIN_DISPLAY:-app-lp-tc-l8-twin}"
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
