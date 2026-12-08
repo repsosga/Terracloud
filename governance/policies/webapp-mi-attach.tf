@@ -42,7 +42,7 @@ resource "azurerm_resource_group_policy_assignment" "deny_webapp_mi_attach" {
   policy_definition_id = azurerm_policy_definition.deny_webapp_mi_attach.id
 
   parameters = jsonencode({
-    effect               = { value = "Audit" }
+    effect               = { value = "Deny" }
     protectedIdentityId  = { value = data.azurerm_user_assigned_identity.webapp.id }
     sanctionedWebAppName = { value = var.sanctioned_webapp_name }
   })
