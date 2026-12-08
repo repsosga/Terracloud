@@ -25,12 +25,16 @@ is closed.
       as the read app). Fix: init the plan job with `use_azuread_auth=true` only.
 - [ ] Align the local Terraform CLI version with the CI version and tighten
       `required_version` (currently `>= 1.6`) in every root.
+- [ ] Align `terraform-destroy-dev.yml` with the apply job: reuse the `azure/login`
+      session and init the backend with `use_azuread_auth=true` only (one auth
+      mechanism per job).
 
 ## Governance
 
 - [ ] Harden the F6 policy against reuse of the web app name during the FinOps
       teardown window.
-- [ ] Rename the vault lock to match ADR 0004 (`lock-lp-tc-d-gwc-kv-001`).
+- [ ] F6 policy does not cover deployment slots (`Microsoft.Web/sites/slots`), which
+      can also carry a user-assigned identity.
 
 ## Documentation
 
@@ -49,4 +53,3 @@ is closed.
 
 - [ ] L9: RTO and rebuild.
 - [ ] L10: gitleaks, masked IDs, GitHub history, public repository.
-- [ ] Align `terraform-destroy-dev.yml` with the apply job: reuse the `azure/login` session and init the backend with `use_azuread_auth=true` only (one auth mechanism per job).
