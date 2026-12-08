@@ -49,3 +49,4 @@ is closed.
 
 - [ ] L9: RTO and rebuild.
 - [ ] L10: gitleaks, masked IDs, GitHub history, public repository.
+- [ ] Align `terraform-destroy-dev.yml` with the apply job: reuse the `azure/login` session and init the backend with `use_azuread_auth=true` only (one auth mechanism per job).

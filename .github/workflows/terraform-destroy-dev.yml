@@ -51,6 +51,8 @@ jobs:
           -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
         # Targeted destroy: removes only the costly ephemeral compute, -target is not meant for routine use.
         # To be replaced by a separate ephemeral Terraform configuration (roadmap L9).  
+        # The Key Vault private endpoint is durable (vault lifecycle) and must never be targeted:
+        # the vault's CanNotDelete lock blocks its deletion (F7 incident, 2026-12-07).
       - name: Terraform Destroy
         working-directory: environments/dev
-        run: terraform destroy -input=false -auto-approve -target=azurerm_service_plan.sp_dev -target=azurerm_private_endpoint.kv_pep
+        run: terraform destroy -input=false -auto-approve -target=azurerm_service_plan.sp_dev
