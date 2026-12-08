@@ -19,7 +19,7 @@ resource "azurerm_policy_definition" "deny_webapp_mi_attach" {
     if = {
       allOf = [
         { field = "type", equals = "Microsoft.Web/sites" },
-        { field = "Microsoft.Web/sites/identity.userAssignedIdentities", containsKey = "[parameters('protectedIdentityId')]" },
+        { field = "identity.userAssignedIdentities", containsKey = "[parameters('protectedIdentityId')]" },
         { field = "name", notEquals = "[parameters('sanctionedWebAppName')]" }
       ]
     }
