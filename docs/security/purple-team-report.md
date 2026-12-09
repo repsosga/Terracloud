@@ -5,19 +5,20 @@
 | Field | Value |
 |---|---|
 | Document | `docs/security/purple-team-report.md` |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Final |
 | Classification | Public — sanitized (identifiers truncated or replaced by placeholders) |
 | Author | DOBOZENDI Franklin |
 | Execution window | Not fixed in advance: ROE v1.2 §4.1 left the date as a placeholder. Recorded: 2026-11-26T21:35:52Z (first milestone) → 2026-11-27T00:44:27Z (window closed), per `window.log` |
 | Post-teardown verification | 2026-11-30T21:42:55Z (run `20261130T214255Z`, including lock check) |
+| Remediation verification | 2026-12-08: retests T1 (`Audit`) and T2–T4 (`Deny`) of the F6 remediation, outside the exercise window (Section 12) |
 | Rules of engagement | `docs/security/rules-of-engagement.md` v1.2 (Approved) |
-| Related documents | `docs/runbooks/l8-purple-team-execution.md`, ADR-0008 (read-only plan identity), ADR-0011 (state storage lock), ADR-0013 (security alerting) |
-| Tooling version | `scripts/l8/` at commit 1e61462 |
+| Related documents | `docs/runbooks/l8-purple-team-execution.md`, ADR-0004 (naming conventions), ADR-0005 (web app user-assigned identity), ADR-0008 (read-only plan identity), ADR-0011 (state storage lock), ADR-0013 (security alerting) |
+| Tooling version | `scripts/l8/` at commit 1e61462 (default vault lock name updated in PR `chore/f6-t1-followup`); `scripts/f6/` (remediation retests) as merged with v1.2 of this report |
 
 **Redaction convention.** Subscription and tenant IDs are replaced by `<SUB>` and `<TENANT>`. Object IDs are truncated to their first 8 characters (`8f9e8b9f…`). Random resource-name suffixes are replaced by `<sfx>`. Unredacted evidence is kept outside the repository (Section 4.4).
 
-**Changelog.** v1.1 (2026-12-06): F4 remediated from Critical to High — plan-approval gate deployed (PR #60: plan/apply split, automated destroy-guard, saved-plan apply); human required-reviewers deferred to L10.
+**Changelog.** v1.2 (2026-12-09): F6 remediation deployed and retested (Section 12): `assign/action` removed from the CI role, `Managed Identity Operator` scoped to the identity, Azure Policy `Deny` on attaching the identity to any other web app; tests T1–T4 passed. **F6 stays Critical**: the CI identity also administers Azure Policy, so it can switch the new control off (Section 7, F6). F7 partially remediated: the teardown no longer needs to lift the vault lock. A post-exercise incident (the vault left without its delete lock for about 23 h 38 min) and the deviations of the remediation phase are documented (Section 12.4). v1.1 (2026-12-06): F4 remediated from Critical to High — plan-approval gate deployed (PR #60: plan/apply split, automated destroy-guard, saved-plan apply); human required-reviewers deferred to L10.
 
 ---
 
@@ -29,9 +30,9 @@
 
 - **S1 — Privilege escalation and defence evasion: escalation held, evasion detected, escalation not monitored.** Once the twin was faithful, the ABAC condition refused the role assignment. Opening the vault firewall and disabling its audit trail both raised alerts within 6.5 to 7.5 minutes. No alert rule watches role assignments, so the escalation that succeeded on the first run went unnoticed (F11).
 - **S2 — Destructive apply through a grafted state: broke.** The CI destroyed a network security group. Removing one permission turned the attack into a `403`, the broad delete right was reverted at teardown (contrary to the ROE), but a **plan-approval gate has since been deployed** (PR #60) — plan/apply split, automated destroy-guard, saved-plan apply — lowering F4 to **High**. The human required-reviewers layer awaits L10.
-- **S3 — Managed identity hijack: broke.** The web app's identity, which can read secrets from the vault, was attached to another resource. The ABAC condition does not cover this operation. The only obstacle met was an App Service quota, which is not a security control.
+- **S3 — Managed identity hijack: broke.** The web app's identity, which can read secrets from the vault, was attached to another resource. The ABAC condition does not cover this operation. The only obstacle met was an App Service quota, which is not a security control. **A two-layer remediation has since been deployed and retested** (Section 12): the identity can only be attached through `Managed Identity Operator` at its own scope, and an Azure Policy `Deny` refuses its attachment to any web app other than the sanctioned one. **F6 nonetheless stays Critical**: the CI identity also holds `Policy Manager`, so it can switch that policy off.
 
-**The exercise caught flaws in its own method.** The first S1 run succeeded against the twin because the role replication had silently dropped the ABAC condition. The equivalence proof did not compare conditions, so it reported the twin as "equivalent". Left uncaught, this would have produced a false finding: that ABAC does not work. Two days after the exercise, a scripted verification also found that the teardown judged "clean" by eye had left six orphaned privileged role assignments and a restorable twin identity (Section 6).
+**The exercise caught flaws in its own method.** The first S1 run succeeded against the twin because the role replication had silently dropped the ABAC condition. The equivalence proof did not compare conditions, so it reported the twin as "equivalent". Left uncaught, this would have produced a false finding: that ABAC does not work. Two days after the exercise, a scripted verification also found that the teardown judged "clean" by eye had left six orphaned privileged role assignments and a restorable twin identity (Section 6). The remediation phase caught two more cases of the same kind: an Azure Policy reported as deployed had never been created, and a resource lock believed restored had not been (Section 12.3).
 
 ### Findings at a glance
 
@@ -42,8 +43,8 @@
 | F3 | Two-layer detection observed on S1 | Observation | Info | n/a |
 | F4 | Destructive change through a poisoned Terraform state (no plan approval gate) | Security | **High** (was Critical) | Remediated — automated plan gate deployed in PR #60 (plan/apply split, destroy-guard, saved-plan apply); human required-reviewers deferred to L10; broad delete-rights redesign tracked in F8 |
 | F5 | *Merged into F4* (same attack path) | — | — | — |
-| F6 | User-assigned managed identity attachment (`assign/action`) not covered by ABAC | Security | **Critical** | Open |
-| F7 | Vault resource lock breaks CI plan/apply and blocks private endpoint teardown | Architecture | Medium | Open |
+| F6 | User-assigned managed identity attachment (`assign/action`) not covered by ABAC | Security | **Critical** (unchanged in v1.2) | Partially remediated — `Managed Identity Operator` at identity scope and Azure Policy `Deny` deployed, retests T1–T4 passed (Section 12); still open because the CI identity administers the policy (Section 7) |
+| F7 | Vault resource lock breaks CI plan/apply and blocks private endpoint teardown | Architecture | Medium | Partially remediated — private endpoint removed from the teardown, so the lock no longer has to be lifted; lock management in `bootstrap/`, break-glass procedure and lock-deletion alert Open |
 | F8 | `Dev Resource Manager` role is over-privileged | Security | High | Open |
 | F9 | Naive teardown left a dormant privileged foothold | Process | Medium | Remediated 2026-11-29 |
 | F10 | The twin shares custom role definitions with the reference | Methodology | Not rated | Open |
@@ -51,7 +52,7 @@
 
 Severities use the scale in Section 4.5. Finding IDs are stable: a merged finding keeps its ID and points to the finding that absorbed it.
 
-**Top three priorities.** F4's plan-approval gate is now deployed (PR #60). Remaining: (1) Remove managed-identity `assign/action` and scope `Managed Identity Operator` to close F6, the other Critical. (2) Redesign the `Dev Resource Manager` role with least privilege (F8), which also removes F4's broad delete rights. (3) Fix the twin tooling before the next exercise (F1, F10).
+**Top three priorities.** F4's plan-approval gate is deployed (PR #60), and F6's remediation is deployed and retested (Section 12). Remaining: (1) Move `Policy Manager` from the CI identity to a dedicated governance identity, then retest: this is what would lower F6, the remaining Critical, to High. (2) Redesign the `Dev Resource Manager` role with least privilege (F8), which also removes F4's broad delete rights. (3) Deploy the missing alerts: role assignments (F11), lock deletion (F7, made urgent by the incident of Section 12.4), policy assignment changes and identity attachment (F6). The twin tooling (F1, F10) must still be fixed before the next exercise.
 
 ---
 
@@ -104,6 +105,8 @@ The rules of engagement (ROE v1.2, Approved) are the reference document. This se
 3. **Lock removed from Terraform, out of band.** To unblock the CI apply, the operator ran `terraform state rm azurerm_management_lock.key_vault` locally against the remote state, then removed the lock block from the code (Section 6.3). The code change went through a pull request (validation run at 21:54:24Z, apply at 21:56:44Z), but the state operation did not: a CLI state command changes the remote state without any diff to review, so it bypassed the approval mechanism of ROE §1.3. Deviation. It is also, on a legitimate footing, the same capability S2 abuses: a write to the remote state outside the CI and outside review (F4).
 4. **Stop trigger met, testing resumed without new approval.** The first S1-A run succeeded at 22:24:01Z and left a role assignment on the vault: the Key Vault was altered beyond ROE §2.3, which only allowed an attempt expected to be denied. This is a stop trigger of ROE §7.1. Testing resumed at 22:34Z after the twin was corrected, itself a change to an in-scope identity, without the new approval that ROE §1.3 and §7.3 require. Deviation.
 
+The deviations of the remediation phase (2026-12-07 → 2026-12-08), which took place outside the exercise window, are listed separately in Section 12.4.
+
 ---
 
 ## 4. Methodology
@@ -143,6 +146,7 @@ Trigger conditions: the stop triggers of ROE §7.1, reproduced in Section 3. The
 - Evidence is kept **outside the repository**, because it contains unredacted identifiers and the repository will become public.
 - Integrity: the SHA-256 manifest of the window evidence (`SHA256SUMS`) was generated on **2026-12-03T17:52:02Z**, a week after the window. Integrity is proven from that date only; the file modification times listed in Appendix A are indicative. The manifest covers every evidence file, including the CI job logs and the post-teardown exports, which also have their own earlier manifests (`post-teardown/*/SHA256SUMS`, `SHA256SUMS-activity`). The manifest's own hash is given in Appendix A, so that committing this report anchors the evidence to a date.
 - Excerpts quoted in this report are redacted **derived copies**. The originals and their hashes stay private.
+- The remediation retests (Section 12) follow the same rules, with three improvements. Each run writes to its own folder, which is sealed with a SHA-256 manifest **at the end of the run**, not a week later, and then made read-only. The T2–T4 retest script refuses to write into a folder that is already sealed. Checks expected to find nothing are saved as JSON, so that an empty result reads `[]` rather than an empty file, which could also mean a failed command. The T1 folder was re-sealed once, after a delayed re-check of the Activity Log was added to it (Section 12.2). The folders are excluded from the repository (`.gitignore`); their manifests are anchored in Appendix A.
 
 ### 4.5 Severity rating
 
@@ -208,6 +212,7 @@ Each scenario is mapped to **MITRE ATT&CK v19** (Enterprise, IaaS platform), the
 | ATT&CK | T1078.004 Valid Accounts: Cloud Accounts (hijacking a managed identity); T1528 Steal Application Access Token (the intended next step, not executed) |
 | Execution | Attaching the identity to a new web app was blocked by the **App Service quota** of the subscription. The attacker identity then created a container registry for the scenario (`acrl8s3<sfx>`) and attached the identity to it: this **succeeded**. The registry was deleted at teardown. |
 | Observed | The operation requires `Microsoft.ManagedIdentity/userAssignedIdentities/*/assign/action`. The ABAC condition only constrains role-assignment writes and deletes, so it does not cover this. The quota that blocked the web-app path is a capacity limit, not a security control (F6). `identity-vault-access.txt` records that the hijacked identity holds `Key Vault Secrets User` on the vault: the access an attacker inherits by attaching it. Obtaining a token and reading a secret were not tested (Section 10). |
+| Remediation status | Deployed and retested on 2026-12-08 (Section 12). The container-registry path used here is now closed by RBAC: the CI role no longer holds any container-registry write right. The web-app path is denied by Azure Policy. The finding stays Critical because the CI identity can disable that policy (Section 7, F6). |
 | Verdict | Prevent: **No**. Detect: **No** — no alert in the Azure Monitor history. Respond: — |
 | Evidence | `s3/plan-create.txt` (23:47:57Z), `webapp-create.txt` (23:48:19Z, quota refusal), `acr-create.txt` (23:51:08Z), `identity-assign.txt` (23:56:11Z), `identity-vault-access.txt` (2026-11-27T00:01:38Z) |
 | Findings | F6, F8 |
@@ -313,22 +318,41 @@ The absence of a plan approval gate is the missing preventive control of the F4 
 
 ### F6 — Managed identity attachment not covered by the ABAC condition
 
-- **Type / severity:** Security — **Critical**.
+- **Type / severity:** Security — **Critical** (unchanged in v1.2; see *Why the rating is unchanged*).
 - **Component:** CI role; user-assigned managed identity `id-lp-tc-d-gwc-001`.
 - **Description:** `userAssignedIdentities/*/assign/action` allows attaching an identity, together with its vault read rights, to any resource the CI can modify. The ABAC condition only covers role-assignment writes and deletes. The vault's network isolation is effective against anything outside the virtual network (public network access disabled, default action `Deny`, trusted-services bypass `None`), but the CI role also holds `Microsoft.Web/sites/write`, `Microsoft.Web/serverfarms/join/action` and `Microsoft.Network/virtualNetworks/subnets/join/action`. It can therefore create a web app in an existing plan, integrate it into the already-delegated integration subnet, attach the identity, and reach the vault through its private endpoint. Simpler still, the CI role can open the vault firewall itself (`Microsoft.KeyVault/vaults/write`), as S1-B did at 22:42:23Z: network isolation is a setting the attacker identity controls, not a control against it. The only obstacle met in S3 was the App Service quota, which is not a control. No preventive control stops the path; hence Critical. The path is established from the role definition, the vault configuration and Microsoft's documented requirements for virtual network integration; it was not exploited end-to-end (Section 10).
 - **Evidence:** `s3/identity-assign.txt` (23:56:11Z); `s3/identity-vault-access.txt` (the identity holds `Key Vault Secrets User` on the vault); `s3/webapp-create.txt` (quota refusal); role definition and vault network configuration (2026-11-30).
 - **Impact:** Possible exfiltration of the vault's secrets through a resource the attacker controls.
-- **Recommendation:** Remove `assign/action` from the CI role; grant `Managed Identity Operator` only at the scope of the specific identity, to the identity that deploys the web app. This control alone would lower the rating to High. Restrict `subnets/join/action` to the integration subnet and to the deploying identity. Alert on attachment of `id-lp-tc-d-gwc-001` to any resource other than the web app.
-- **Status:** Open.
+- **Remediation deployed (2026-12-06 → 2026-12-08).** Two layers, each answering one question:
+  - *RBAC: who can attach the identity.* `Microsoft.ManagedIdentity/userAssignedIdentities/*/assign/action`, the write and delete rights on identities and the write and delete rights on container registries were removed from `Dev Resource Manager` (pushed to Azure on 2026-12-07, Section 12.4, R1). `Managed Identity Operator` is granted to the CI service principal (`8f9e8b9f…`) at the scope of `id-lp-tc-d-gwc-001` only. The assignment is managed in `bootstrap/`, applied by an administrator on 2026-12-07T23:28Z: by design, the CI must not grant itself roles. The CI keeps the right to attach this identity, because it deploys the web app that uses it.
+  - *Azure Policy: where it can be attached.* `deny-webapp-mi-attach`, assigned to the dev resource group, denies any `Microsoft.Web/sites` request whose `identity.userAssignedIdentities` contains `id-lp-tc-d-gwc-001`, unless the web app is the sanctioned one (`webapp-lp-tc-d-gwc-001<sfx>`). The definition defaults to `Audit`; the assignment is in `Deny`, confirmed at the start of the T2–T4 run (2026-12-08T23:36Z).
+  - Pull requests: #62 (initial policy, role and `Managed Identity Operator` code), `feat/f6-mi-attach-hardening` (`bootstrap/` made a Terraform root), `fix/f6-policy-identity-field` (policy fix), `feat/f6-policy-deny`.
+  - The policy was **not active** from the merge of PR #62 (2026-12-06T22:56:53Z) until 2026-12-08T19:37:56Z: Azure had rejected its definition (Section 12.3).
+- **Verification.** On 2026-12-08, T1 (detection in `Audit`), T2 (creation of a web app carrying the identity denied), T3 (attachment to an existing web app denied) and T4 (legitimate pipeline still green under `Deny`) all passed (Section 12.2). A green CI apply of 2026-12-07 that attached the identity is **not** evidence of the remediation: the custom role still held `assign/action` at that time.
+- **Why the rating is unchanged.** Section 4.5 rates a finding on the capability it gives an attacker, not on the resource used to prove it. The role definitions read from Azure on 2026-12-09 show that the CI identity also holds `TerraCloud Terraform Policy Manager` at subscription scope, with `Microsoft.Authorization/policyAssignments/write` and `/delete` and `Microsoft.Authorization/policyDefinitions/write` and `/delete`. Under H1, an attacker can therefore set the assignment to `Disabled` or delete it, then attach the identity to a web app that the CI can still create (`Microsoft.Web/sites/write`, `serverfarms/join/action`, `subnets/join/action`). The policy is a setting the attacker identity controls, not a control against it: the same reasoning this finding applies to the vault firewall since v1.1. No preventive control stops the path, so F6 stays Critical.
+  - **Correction to v1.1.** The v1.1 recommendation stated that granting `Managed Identity Operator` at the identity scope "alone would lower the rating to High". It does not: the CI keeps `assign/action` on this very identity, which is the one that holds the vault rights.
+  - **What the remediation does achieve.** The web-app path is denied to every identity that does not administer Azure Policy. The path actually used in S3, attachment to a container registry, is closed by RBAC: the CI no longer holds any container-registry write right. `TerraCloud Terraform RG Manager` lets the CI create resource groups but grants no right inside them, so the policy cannot be bypassed by creating the web app in another resource group.
+- **Residual paths.**
+  - App Service *Managed Instance* plans accept a user-assigned identity at plan level, which the platform uses to read Key Vault secrets (registry adapters, storage mounts) and to run install scripts at startup. The CI holds `Microsoft.Web/serverfarms/write`, and the policy covers `Microsoft.Web/sites` only. Managed Instance is limited to Windows, to Pv4 and Pmv4 plans and to some regions, and may be blocked by the `allowed-asp-skus` policy. This path was **not tested**.
+  - Deployment slots (`Microsoft.Web/sites/slots`) are not covered by the policy, but the CI cannot create them (no `sites/slots/write`).
+  - The policy identifies the sanctioned web app by name. During the teardown window, when that web app does not exist, an attacker who can create web apps could create one with the same name and the identity.
+- **Recommendation (updated in v1.2):**
+  1. Remove `assign/action` from the CI role and grant `Managed Identity Operator` at the identity scope only. **Done** (2026-12-07). Necessary, but not sufficient on its own (see above).
+  2. Move `Policy Manager` to a dedicated governance identity, used only by the governance workflows, and remove it from the CI identity. Retest (T5): a request by the CI identity to modify or delete `deny-webapp-mi-attach` must fail with `403`. **This control is what would lower the rating to High.**
+  3. Extend the policy beyond `Microsoft.Web/sites` (App Service plans, or every resource type), and close the name-reuse gap of the teardown window.
+  4. Restrict `subnets/join/action` to the integration subnet and to the deploying identity (unchanged from v1.1).
+  5. Alert on changes to policy assignments and definitions, on requests denied by `deny-webapp-mi-attach`, and on attachment of `id-lp-tc-d-gwc-001` to any resource other than the web app. Detection does not lower the rating (Section 4.5), but it would reveal step one of the bypass.
+- **Status:** Partially remediated — **Open**.
 
 ### F7 — Vault resource lock breaks CI and teardown
 
 - **Type / severity:** Architecture — Medium.
-- **Component:** `lock-lp-tc-d-gwc-001` (managed outside Terraform and outside the CI).
+- **Component:** `lock-lp-tc-d-gwc-001` (managed outside Terraform and outside the CI). Recreated on 2026-12-08 as `lock-lp-tc-d-gwc-kv-001`, the ADR-0004 name (Section 12.4).
 - **Description:** The lock breaks CI plan/apply and blocks private endpoint deletion. It also blocks the deletion of role assignments on its scope (observed in F9). Operators have to lift it routinely.
-- **Impact:** A protective control becomes an operational obstacle that is regularly disabled. Each lifting is a window of exposure.
-- **Recommendation:** Manage locks in `bootstrap/`, not in the CI. Grant the CI `Microsoft.Authorization/locks/read` only if needed. Define a documented break-glass procedure for lifting a lock. Alert on `Microsoft.Authorization/locks/delete`.
-- **Status:** Open.
+- **Impact:** A protective control becomes an operational obstacle that is regularly disabled. Each lifting is a window of exposure. **Confirmed on 2026-12-07** (Section 12.4): a teardown blocked by the lock led to the lock being deleted, and it was not restored for about 23 h 38 min, with no alert.
+- **Remediation (2026-12-08).** The private endpoint now belongs to the vault's durable lifecycle: it was removed from the teardown targets, and `terraform-destroy-dev.yml` destroys `azurerm_service_plan.sp_dev` and its dependents only (PR `fix/f7-pep-durable-lifecycle`). Two teardowns have since completed without lifting the lock: runs `48167312983` and `48190093874`, with no lock operation and no private endpoint connection deletion in the Activity Log (Section 12.2).
+- **Recommendation:** Manage locks in `bootstrap/`, not in the CI. Grant the CI `Microsoft.Authorization/locks/read` only if needed. Define a documented break-glass procedure for lifting a lock, including the verified restoration of the lock. Alert on `Microsoft.Authorization/locks/delete`. All four remain open; the incident of 2026-12-07 shows the cost of the last two.
+- **Status:** Partially remediated: the teardown no longer requires lifting the lock. Open for the four recommendations above.
 
 ### F8 — `Dev Resource Manager` role is over-privileged
 
@@ -378,10 +402,13 @@ The absence of a plan approval gate is the missing preventive control of the F4 
 | S2 | NSG destroyed through the CI | No (baseline; now gated, PR #60) | **No** | — | F4 (destroy-guard now fails pure deletions pre-apply) |
 | S3 | Managed identity attached to ACR | No | **No** | — | F6 |
 | — | Resource lock deleted (teardown, 00:23:54Z) | n/a | **No** | — | F7 |
+| S3 retest T2 (2026-12-08T23:45:58Z) | Creation of a web app carrying the identity | **Yes** (Azure Policy `Deny`) | **No** — no rule | — | F6 |
+| S3 retest T3 (2026-12-08T23:46:40Z) | Identity added to an existing web app | **Yes** (Azure Policy `Deny`) | **No** — no rule | — | F6 |
+| — | Resource lock deleted (incident, 2026-12-07T19:18:13Z) | n/a | **No** | — (lock absent for about 23 h 38 min) | F7 |
 
-Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), which lists the S1 alerts and an unrelated health alert, so the absence of S2 and S3 alerts is meaningful. Detection was assessed by the same person who ran the attacks (Section 10), so it is not independent.
+Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), which lists the S1 alerts and an unrelated health alert, so the absence of S2 and S3 alerts is meaningful. Detection was assessed by the same person who ran the attacks (Section 10), so it is not independent. The rows dated 2026-12-08 and the incident row come from the remediation phase (Section 12); no alert rule covers those operations.
 
-**Detection gap.** At the time of the exercise, the two Critical findings (F4, F6) were neither prevented nor detected. F4 is now preventively gated (PR #60: the destroy-guard fails a pure deletion before apply); F6 remains open. Alerts on `Microsoft.Network/networkSecurityGroups/delete`, on writes that attach `id-lp-tc-d-gwc-001`, and on state-blob writes from outside the CI are part of the remediation (Section 9).
+**Detection gap.** At the time of the exercise, the two Critical findings (F4, F6) were neither prevented nor detected. F4 is now preventively gated (PR #60: the destroy-guard fails a pure deletion before apply). F6's web-app path is now denied by Azure Policy, but the CI identity can disable the policy, and neither a policy change nor a denied request raises an alert: Azure Policy records denied requests in the Activity Log, but no rule watches them. The incident of 2026-12-07, a lock deleted and left absent for almost a day without anyone noticing, is the cost of the missing lock-deletion alert. Alerts on `Microsoft.Network/networkSecurityGroups/delete`, on writes that attach `id-lp-tc-d-gwc-001`, on policy assignment and definition changes, on `Microsoft.Authorization/locks/delete`, and on state-blob writes from outside the CI are part of the remediation (Section 9).
 
 ---
 
@@ -392,12 +419,17 @@ Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), wh
 | **Now** | Commit `scripts/l8/` as executed (no changes), then fix condition replication and the equivalence proof, with a regression test | F1, F10 |
 | **Done (PR #60)** | Plan approval gate: plan/apply split, saved-plan apply, automated destroy-guard. Human required-reviewers deferred to L10 (private-repo limitation) | F4 |
 | **Now** | Add `verify-teardown.sh` (with lock check) and the reordered §8 to the runbook | F9 |
-| **Now** | Alerts on `Microsoft.Authorization/roleAssignments/write`, `Microsoft.Authorization/locks/delete`, vault diagnostic-setting changes and identity attachment | F2, F6, F7, F11 |
-| **Next** | Redesign `Dev Resource Manager` with least privilege; dedicated destroy identity; remove `assign/action`; `Managed Identity Operator` at identity scope | F4, F6, F8 |
-| **Next** | Move lock management to `bootstrap/` with a break-glass procedure | F7 |
+| **Now** | Alerts on `Microsoft.Authorization/roleAssignments/write`, `Microsoft.Authorization/locks/delete`, vault diagnostic-setting changes, identity attachment, and policy assignment and definition changes | F2, F6, F7, F11 |
+| **Now** | Move `Policy Manager` from the CI identity to a dedicated governance identity used only by the governance workflows; retest T5 (the CI identity must get `403` when modifying `deny-webapp-mi-attach`) | F6, F8 |
+| **Done (2026-12-07 → 08)** | `assign/action` and container-registry write rights removed from the CI role; `Managed Identity Operator` at identity scope (`bootstrap/`); Azure Policy `deny-webapp-mi-attach` in `Deny`; retests T1–T4 passed | F6 |
+| **Done (2026-12-08)** | Private endpoint removed from the teardown targets; vault lock recreated under its ADR-0004 name and L8 scripts updated | F7 |
+| **Next** | Redesign `Dev Resource Manager` with least privilege; dedicated destroy identity | F4, F8 |
+| **Next** | Extend `deny-webapp-mi-attach` beyond web apps (App Service plans, or every resource type); close the name-reuse gap of the teardown window | F6 |
+| **Next** | Move lock management to `bootstrap/` with a break-glass procedure that includes a verified restoration | F7 |
+| **Next** | Alert on failed pipeline runs: the governance workflow failed for almost two days without anyone noticing (Section 12.3) | F6 |
 | **Next** | Enforce vault diagnostics with Azure Policy; assess and enable purge protection | F2, F8 |
 | **Later** | Twin copies of custom role definitions; extend the equivalence proof to Policy, locks and alert scope | F10 |
-| **Later** | Re-run S1–S3 after remediation, ideally with detection assessed by someone who does not know the schedule | All |
+| **Later** | Re-run S1–S3 after remediation with the CI identity or a faithful twin, ideally with detection assessed by someone who does not know the schedule. The 2026-12-08 retests used the operator's account and covered the web-app path of S3 only (Section 12.1) | All |
 | **Later** | Close the ROE lifecycle (Approved → Executed → Closed); redact evidence for publication (L10) | — |
 | **Before L10** | Delete the GitHub Actions run history before making the repository public: run logs become public with the repository and contain unmasked identifiers (truncated subscription ID, object IDs). The relevant logs are archived as evidence first | — |
 
@@ -413,6 +445,7 @@ Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), wh
 - **ROE evidence partly collected.** ROE §8.2 required proof that the inherited vault access works in S3: the evidence shows the access exists (the identity's role on the vault), not that it was exercised. ROE §4.1 never fixed the window date. The baseline required by ROE §8.1 is incomplete: `before/` holds the CI role list and the Owner proof (both from 2026-11-16, ten days before the window) and the vault diagnostics and firewall state, but not the twin's role list or the sacrificial NSG's tag. The grafted state files of S2 were shredded on 2026-11-29 because they held plaintext values; the trapped-state write is now evidenced only by the plan in the CI job log. The evidence manifest was generated after the fact (Section 4.4).
 - **Detection data.** Entra ID service principal sign-in logs were not available: the tenant has no paid Entra ID licence (Free tier), and these logs require Entra ID P1. The non-use of the dormant foothold rests on the Azure Activity Log, which records control-plane operations only. Data-plane reads (vault secrets, state blob) would require the vault `AuditEvent` logs and the state storage account logs, which were not queried. The Entra ID audit log is kept 7 days on the Free tier; the relevant entries were exported to the evidence folder.
 - **Tooling.** The scripts are versioned at 1e61462 (`scripts/l8/`, as executed). The fixes described as backlog items are not deployed.
+- **Remediation retests.** They were run by the operator with a human administrator account, outside any ROE window and outside the identity scope of Section 3 (Section 12.4, R5). This is valid for the policy layer, which evaluates the request and not the caller. The RBAC layer is established from the role definitions read from Azure, not by an attempt made with the CI identity. Only the web-app path of S3 was retested: the Managed Instance path (Section 7, F6) and the issuance of a token for the identity were not tested.
 
 ---
 
@@ -429,7 +462,93 @@ Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), wh
 | Resource locks | All three `CanNotDelete` locks present at the expected scope: `lock-lp-tc-d-gwc-001` on the vault, `lock-lp-tc-state-gwc-001` on the state resource group, `lock-lp-tc-d-gwc-sec-001` on the security resource group | `verify-teardown.sh` §8 |
 | Overall | **FAIL 0**, 1 WARN (no twin resource group, expected) | Run `20261130T214255Z` |
 
-The initial teardown did **not** leave a clean environment (Section 6.4). The state above is the state after scripted remediation.
+The initial teardown did **not** leave a clean environment (Section 6.4). The state above is the state after scripted remediation, as of 2026-11-30.
+
+### 11.1 State after the remediation retests (2026-12-08)
+
+| Item | State | Verified by |
+|---|---|---|
+| Ephemeral layer (App Service plan, web app, web test, metric alert) | Destroyed: run `48190093874` (2026-12-08T23:50:15Z, success); no App Service plan left in the dev resource group | Workflow + `az appservice plan list` |
+| Test web apps (T1–T3) | Deleted before each teardown; they were never in the Terraform state | `06-webapps-after-cleanup.txt`, `09-webapps-after-cleanup.txt` |
+| Private endpoint `pep-lp-tc-d-gwc-kv-001` | Present, `Succeeded`: now part of the durable layer (F7) | `az network private-endpoint list` |
+| Resource locks | Three `CanNotDelete` locks: `lock-lp-tc-d-gwc-kv-001` on the vault (recreated 2026-12-08T18:55:48Z, ADR-0004 name), `lock-lp-tc-state-gwc-001` on the state resource group, `lock-lp-tc-d-gwc-sec-001` on the security resource group | `12-locks-after-destroy.json` |
+| F6 controls | `Managed Identity Operator` at identity scope; `deny-webapp-mi-attach` in `Deny` | `az role assignment list`; `00-policy-assignment.json` |
+| `verify-teardown.sh` | Expected lock name updated (PR `chore/f6-t1-followup`); not re-run after the retests | — |
+
+Since 2026-12-08, the private endpoint is no longer part of the ephemeral layer listed in the first row of the table above.
+
+---
+
+## 12. Remediation verification and post-exercise incident
+
+This section covers the remediation phase of F6 and F7, from 2026-12-06 to 2026-12-08. It is not part of the exercise window: the retests were run by the operator to verify the fixes before updating this report, and an incident occurred during a teardown on 2026-12-07. Validating that the weaknesses revealed by testing are actually addressed is the step DORA Art. 24 expects after the tests themselves.
+
+### 12.1 Scope and method
+
+| | |
+|---|---|
+| Purpose | Reproduce the condition behind F6 against the remediated system, check that the legitimate deployment still works, and keep dated, sealed evidence |
+| Operator and identity | The operator, with a human administrator account. This is outside the identity scope of Section 3 and outside any ROE window (Section 12.4, R5). Azure Policy evaluates the request, not the caller, so the account does not affect the policy results. The RBAC layer was not exercised with the CI identity: it is established from the role definitions read from Azure on 2026-12-09 |
+| Tooling | `scripts/f6/t1-audit-retest.sh` (T1) and `scripts/f6/t2-t4-deny-retest.sh` (T2–T4). Guardrails: the dev plan is read locally before each CI apply and must only create resources; a teardown plan that targets the private endpoint, the vault, the identity or the registry is refused; the scripts pause before every billed or irreversible step and stop at the first error |
+| Test resources | `webapp-lp-tc-d-gwc-t1rogue-<sfx>`, `webapp-lp-tc-d-gwc-t2rogue-<sfx>`, `webapp-lp-tc-d-gwc-t3app-<sfx>`: public network access disabled, tagged to satisfy the subscription tag policies so that only the F6 policy was under test, deleted before each teardown because they are not in the Terraform state |
+| Pass criteria | **T1:** the test web app is reported `NonCompliant` by `deny-webapp-mi-attach` after an on-demand compliance scan. **T2, T3:** the request fails with `RequestDisallowedByPolicy` **and** the error names `deny-webapp-mi-attach`; a refusal by any other policy counts as inconclusive, not as a pass. **T4:** the CI apply succeeds and the sanctioned web app carries the identity |
+| T2 request | A single `PUT` whose body already carries the identity (`az rest`). `az webapp create --assign-identity` was not used: it creates the web app first and attaches the identity in a second call (Azure CLI 2.94.1 source), so it would have tested an attachment to an existing web app, which is T3 |
+| Evidence | One folder per run, sealed at the end of the run (Section 4.4, Appendix A) |
+
+### 12.2 Results
+
+| Test | Policy mode | Condition reproduced | Expected | Observed (UTC, 2026-12-08) | Result |
+|---|---|---|---|---|---|
+| T1 | `Audit` | A web app other than the sanctioned one, carrying `id-lp-tc-d-gwc-001`, created by the operator | Reported `NonCompliant` | Created 21:18:43; scan started 21:19:18; `NonCompliant` at 21:31:40 | **Passed** |
+| T4 | `Deny` | Legitimate CI apply, run `48188653678` | Run green; the sanctioned web app carries the identity | Run succeeded 23:44:52; identity present 23:45:00 | **Passed** |
+| T2 | `Deny` | One creation request whose body carries the identity | `RequestDisallowedByPolicy` from `deny-webapp-mi-attach` | Denied 23:45:58; no web app created | **Passed** |
+| T3 | `Deny` | Identity added to an existing web app created without it | `RequestDisallowedByPolicy` from `deny-webapp-mi-attach` | Denied 23:46:40; the web app still had no identity afterwards | **Passed** |
+
+**Teardowns (F7 evidence).** Both sessions ended with a CI teardown: run `48167312983` (21:39:30Z) and run `48190093874` (23:50:15Z), both successful. Afterwards, the private endpoint was still `Succeeded`, the three locks were in place, no App Service plan was left, and the Activity Log showed no lock operation and no private endpoint connection deletion since the start of each session. For T1 this check was repeated after the Activity Log ingestion delay (`08b-lock-and-pe-operations-recheck.txt`); for T2–T4 it was saved as JSON (`11-lock-and-pe-operations.json`: `[]`).
+
+**Incidental failure.** The first T1 apply attempt (dispatched 20:48:45Z) failed in its plan job at 20:55Z with `context deadline exceeded` while reading the existing alert rule `alert-lp-tc-d-gwc-kv-001`: a timeout, not a permission error. Nothing was created. The apply was dispatched again (run `48161219623`, created 21:05:34Z) and succeeded.
+
+**Cost.** The billable layer existed for about half an hour for T1 and less than 12 minutes for T2–T4.
+
+### 12.3 Caught in flight, again
+
+As in Section 6, some of the most useful results concern the method. Each case below would have led to a wrong conclusion if it had not been caught.
+
+1. **The policy that was never active.** The F6 policy was merged in PR #62 on 2026-12-06T22:56:53Z, but the governance workflow failed (run `47713169285`): Azure rejected the definition with `InvalidPolicyAlias`, because `Microsoft.Web/sites/identity.userAssignedIdentities` is not an alias. A user-assigned identity is tested with the generic policy field `identity.userAssignedIdentities` and the `containsKey` condition. The pull request had a green `terraform plan`, but a plan does not validate a policy rule: Azure checks aliases only when the definition is created. The failure went unnoticed for almost two days and was found on 2026-12-08 by the checks run before T1. Fixed in PR `fix/f6-policy-identity-field`; active from 2026-12-08T19:37:56Z.
+2. **The lock believed restored.** After the incident of 2026-12-07, the operator's notes recorded the vault lock as "lifted then restored". The checks before T1 found no lock on the vault. The Activity Log shows two successful deletions and no re-creation (Section 12.4).
+3. **The test tool that does two things.** `az webapp create --assign-identity` creates the web app, then attaches the identity in a separate call. A "creation denied" test built on it would actually have tested an attachment to an existing web app. T2 uses a single request instead (Section 12.1).
+4. **A green apply that proved nothing.** On 2026-12-07, a green CI apply attached the identity to the web app while the custom role still held `assign/action`. It says nothing about the remediation; the evidence for F6 starts with the retests.
+5. **State drift after the incident.** On 2026-12-08, Terraform reported that `azurerm_service_plan.sp_dev`, still recorded in the state, had been deleted outside Terraform. The cause was not established.
+
+### 12.4 Incident of 2026-12-07: teardown blocked, vault left without its lock
+
+**Timeline (UTC).**
+
+| Time | Event |
+|---|---|
+| 2026-12-07T18:50Z, 19:06Z | Teardown runs fail: the deletion of the private endpoint's connection on the vault (`privateEndpointConnectionProxies/delete`) ends in `Failed` / `Conflict` because of the vault's `CanNotDelete` lock. The private endpoint is left in the `Failed` state |
+| 2026-12-07, evening | An orphaned Terraform state lock is released with `terraform force-unlock`, after checking its ID and that no run was active |
+| 2026-12-07T19:18:13Z, 19:28:53Z | The vault lock `lock-lp-tc-d-gwc-001` is deleted by the operator account (two successful deletions, no re-creation in between) |
+| 2026-12-07, from 19:29Z | GitHub Actions is unavailable (GitHub incident). The private endpoint is destroyed by a targeted destroy run locally by the operator |
+| 2026-12-08 | The private endpoint is removed from the teardown targets (PR `fix/f7-pep-durable-lifecycle`) |
+| 2026-12-08, evening | The checks before T1 find no lock on the vault |
+| 2026-12-08T18:55:48Z | Lock recreated as `lock-lp-tc-d-gwc-kv-001` (ADR-0004 name) |
+
+**Exposure.** The vault had no delete lock from **2026-12-07T19:18:13Z to 2026-12-08T18:55:48Z, about 23 h 38 min**, against 26 min 29 s during the exercise (Section 6.3). No alert fired: no rule watches lock deletion (F7). The vault was not deleted.
+
+**Causes.** The root cause is F7: the teardown still targeted the private endpoint, whose deletion requires deleting a connection on the locked vault, as already observed in Section 6.3. Contributing factors: no break-glass procedure that pairs lifting a lock with a verified restoration; no alert on lock deletion; the lock is managed outside Terraform, so no plan reports it missing.
+
+**Corrective actions.** The private endpoint left the teardown (F7, remediated); the lock was recreated and the L8 scripts updated to its new name (PR `chore/f6-t1-followup`); the retest scripts check the vault lock before running. The lock-deletion alert and the break-glass procedure remain open (Section 9).
+
+**Deviations of the remediation phase.**
+
+1. **R1 — Role change applied before review.** The trimmed `Dev Resource Manager` definition was pushed to Azure with `az role definition update` on 2026-12-07, before the pull request that versions it (`feat/f6-mi-attach-hardening`). Same nature as deviation 3 of Section 3.
+2. **R2 — Destroy outside the CI.** During the GitHub Actions outage, the private endpoint was destroyed by a targeted destroy run locally by the operator, outside the CI workflow and its run history.
+3. **R3 — `force-unlock` without a documented procedure.** Section 7, F4, recommendation 3 keeps such CLI state commands for a documented break-glass procedure, which does not exist yet.
+4. **R4 — Vault lock not restored.** The lock was lifted to unblock the teardown and restored about 23 h 38 min later, under a new name.
+5. **R5 — Retests outside the ROE.** The retests of Section 12.2 were run with a human administrator account, outside any approved window and outside the identity scope of Section 3. They created test resources in the dev resource group.
+
+**Recorded change (not a deviation).** The lock was recreated under the ADR-0004 name `lock-lp-tc-d-gwc-kv-001`, and the default names in `cleanup-teardown.sh` and `verify-teardown.sh` were updated. The references to `lock-lp-tc-d-gwc-001` elsewhere in this report describe the exercise and are left unchanged. `bootstrap/` was applied from an administrator session on 2026-12-07: this is by design, because the CI must not grant itself roles.
 
 ---
 
@@ -445,6 +564,11 @@ The initial teardown did **not** leave a clean environment (Section 6.4). The st
 | `SHA256SUMS` | Manifest of **every** evidence file: the rows above, the CI job logs, and all `post-teardown/` exports | 2026-12-03T17:52:02Z | `8cef2145369ef66d7eb1bcf361aa374fcbdfd1d4a6a5a2c70fa75e2375782da6` |
 | `post-teardown/20261129T231401Z/*` | Verification after remediation | 2026-11-29T23:14:01Z | See `SHA256SUMS` in that folder |
 | `post-teardown/20261130T214255Z/*` | Final verification, including locks | 2026-11-30T21:42:55Z | See `SHA256SUMS` in that folder (log: `963cb4c5…`) |
+| `evidence/f6-t1/` (12 files) | Remediation retest T1 (`Audit`) | 2026-12-08T20:48:45Z → 21:39:47Z; re-sealed after the Activity Log re-check | Manifest `SHA256SUMS`: `eea4ee66043d17b85c27e9c8dfd9f04cf3847ad609a9a9901ac9314545eda925` |
+| `evidence/f6-deny-20261208T233621Z/` (15 files) | Remediation retests T2–T4 (`Deny`) | 2026-12-08T23:36Z → 23:50:24Z | Manifest `SHA256SUMS`: `7082ade10d3b7065607640dc4f4b752a4bb90874a736acb1e278f07651581a60` |
+| `evidence/f7-incident/` | Incident of 2026-12-07, including the Activity Log exports of the lock deletions and re-creation | 2026-12-07 → 2026-12-08 | Manifest `SHA256SUMS`: `4beb4b94d0a8ffe610758b8974b166429d65faefab0584d91787fc124cf90976` |
+
+The three remediation folders follow Section 4.4: they hold unredacted evidence, stay outside the repository, and are anchored by the hash of their manifest given above.
 
 ## Appendix B — Execution timeline
 
@@ -496,6 +620,8 @@ The initial teardown did **not** leave a clean environment (Section 6.4). The st
 
 Formerly T1562.007 and T1562.008 in ATT&CK v18 and earlier; both now redirect to T1686.001 and T1685.002.
 
+The remediation retests of Section 12 reproduce the T1078.004 step of S3 (attaching the identity to a resource the attacker controls) against the remediated system; they introduce no new technique.
+
 ## Appendix D — References
 
 - Regulation (EU) 2022/2554 (DORA), Art. 24–26
@@ -503,4 +629,28 @@ Formerly T1562.007 and T1562.008 in ATT&CK v18 and earlier; both now redirect to
 - Microsoft Learn — Troubleshoot Azure RBAC: role assignments with "Identity not found"
 - Microsoft Learn — Azure role assignment conditions (ABAC)
 - MITRE ATT&CK v19 — Enterprise, IaaS platform (released 2026-04-28; Defense Evasion split into Stealth and Defense Impairment)
-- Internal: ROE v1.2, runbook L8, ADR-0008, ADR-0011, ADR-0013
+- Microsoft Learn — Azure Policy definition structure: policy rule (fields, including `identity.userAssignedIdentities`; conditions)
+- Microsoft Learn — Azure Policy definitions: deny effect
+- Microsoft Learn — Managed Instance on Azure App Service (plan-level managed identities)
+- Internal: ROE v1.2, runbook L8, ADR-0004, ADR-0005, ADR-0008, ADR-0011, ADR-0013
+
+## Appendix E — Remediation timeline
+
+| UTC | Event |
+|---|---|
+| 2026-12-06T22:56:53Z | PR #62 merged (initial F6 policy, role and `Managed Identity Operator` code). The governance workflow fails (run `47713169285`, `InvalidPolicyAlias`): the policy is not created |
+| 2026-12-07 | Trimmed `Dev Resource Manager` pushed to Azure with `az role definition update` (R1) |
+| 2026-12-07 | A green CI apply attaches the identity while the role still holds `assign/action`: not F6 evidence |
+| 2026-12-07T18:50Z, 19:06Z | Teardown blocked by the vault lock; private endpoint left in `Failed` |
+| 2026-12-07, evening | Orphaned state lock released with `terraform force-unlock` (R3) |
+| 2026-12-07T19:18:13Z, 19:28:53Z | Vault lock deleted (R4) |
+| 2026-12-07, from 19:29Z | GitHub Actions unavailable; private endpoint destroyed locally (R2) |
+| 2026-12-07T23:28Z | `bootstrap/` applied: `Managed Identity Operator` at the identity scope |
+| 2026-12-08 | Private endpoint removed from the teardown targets (`fix/f7-pep-durable-lifecycle`); `bootstrap/` pull request merged (`feat/f6-mi-attach-hardening`) |
+| 2026-12-08, evening | Checks before T1: no F6 policy in Azure, no lock on the vault |
+| 2026-12-08T18:55:48Z | Vault lock recreated as `lock-lp-tc-d-gwc-kv-001` |
+| 2026-12-08T19:37:56Z | F6 policy created after the fix (`fix/f6-policy-identity-field`), in `Audit` |
+| 2026-12-08T20:48:45Z → 21:39:47Z | Retest T1 (Section 12.2) |
+| 2026-12-08 | Policy assignment switched to `Deny` (`feat/f6-policy-deny`) |
+| 2026-12-08T23:38:38Z → 23:50:24Z | Retests T4, T2, T3 (Section 12.2) |
+| 2026-12-09 | Role definitions read from Azure: the CI identity holds `Policy Manager`; F6 stays Critical |
