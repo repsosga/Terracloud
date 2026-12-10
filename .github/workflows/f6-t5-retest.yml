@@ -1,0 +1,51 @@
+# Purple team report, finding F6 - retest T5, dynamic part (T5b).
+#
+# Runs with the INFRASTRUCTURE CI identity (app-lp-tc-ci): a job on main
+# without an environment presents the OIDC subject ref:refs/heads/main, the
+# subject of its "github-main" federated credential. This is exactly what any
+# workflow on main can obtain, so it simulates a compromised infrastructure CI.
+#
+# It sends the policy assignment and the policy definition deny-webapp-mi-attach
+# back unchanged; both writes must be refused with AuthorizationFailed.
+# Never deletes anything. Started and checked by scripts/f6/t5-retest.sh,
+# which also takes before/after snapshots of both objects.
+name: F6 T5 retest
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "t5" to run the retest'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: f6-t5-retest
+  cancel-in-progress: false
+
+jobs:
+  t5b:
+    name: T5b - no-op writes as the infrastructure CI
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 't5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # No environment on purpose: the subject must stay ref:refs/heads/main.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Azure login (infrastructure CI identity)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: T5b
+        run: bash scripts/f6/t5-ci-writes.sh
