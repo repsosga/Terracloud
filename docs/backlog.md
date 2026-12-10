@@ -59,3 +59,8 @@ is closed.
       digest and verify signatures (identified while drafting report v1.3, not rated).
 - [ ] actions/checkout@v4 targets Node.js 20, now forced to Node.js 24 on GitHub runners:
       upgrade the action in every workflow.
+- [ ] Guard layer: alert-lp-tc-d-gwc-guard-ag-001 and alert-lp-tc-d-gwc-guard-alert-001 watch
+      only `write` on action groups and alert rules in the dev resource group, not `delete`;
+      no rule watches the guard action group itself; the guard layer is not in Terraform.
+- [ ] The bootstrap/ state is in container `tfstate`, which the infrastructure CI identity can
+      write (S2 pattern against administrator applies): move it to a dedicated container.
