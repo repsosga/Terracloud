@@ -53,3 +53,5 @@ is closed.
 
 - [ ] L9: RTO and rebuild.
 - [ ] L10: gitleaks, masked IDs, GitHub history, public repository.
+- [ ] GitHub environment `AZURE` is referenced by no workflow and by no federated
+      credential: confirm it is stale, then delete it.
