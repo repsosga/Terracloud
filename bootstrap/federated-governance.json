@@ -1,0 +1,10 @@
+
+{
+  "name": "gh-env-governance-immutable",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:repsosga@65459868/Terracloud@1335438826:environment:governance",
+  "description": "GitHub Actions jobs of repsosga/Terracloud that declare the governance environment (immutable owner and repository IDs).",
+  "audiences": [
+    "api://AzureADTokenExchange"
+  ]
+}

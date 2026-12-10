@@ -14,27 +14,25 @@ permissions:
 jobs:
   terraform-governance:
     runs-on: ubuntu-latest
+    environment: governance
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Azure login (OIDC)
+      - name: Azure login (OIDC, governance identity)
         uses: azure/login@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          client-id: ${{ secrets.AZURE_GOVERNANCE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Verify authentication
         run: az account show
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+      # One authentication mechanism per job: the backend (use_azuread_auth in
+      # backend.tf) and the provider both reuse the Azure CLI session of azure/login.
       - name: Terraform init
         working-directory: governance/policies
-        run: >
-          terraform init
-          -backend-config="use_oidc=true"
-          -backend-config="use_azuread_auth=true"
-          -backend-config="client_id=${{ secrets.AZURE_CLIENT_ID }}"
-          -backend-config="tenant_id=${{ secrets.AZURE_TENANT_ID }}"
+        run: terraform init -input=false
       - name: Terraform format check
         working-directory: governance/policies
         run: terraform fmt -check
@@ -43,7 +41,7 @@ jobs:
         run: terraform validate
       - name: Terraform plan
         working-directory: governance/policies
-        run: terraform plan -out=tfplan
+        run: terraform plan -input=false -out=tfplan
       - name: Terraform apply
         working-directory: governance/policies
-        run: terraform apply -auto-approve tfplan
+        run: terraform apply -input=false -auto-approve tfplan
