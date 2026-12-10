@@ -77,11 +77,12 @@ locals {
       operation_name = "Microsoft.Authorization/policies/deny/action"
       status         = null
     }
-    "mi-assign" = {
-      description    = "id-lp-tc-d-gwc-001 was attached to a resource. Expected once per recreation of the web app; check the target in parentResourceId (report F6)."
+
+    "mi-changes" = {
+      description    = "Administrative event on id-lp-tc-d-gwc-001: attachment to a resource (expected once per recreation of the web app; target in parentResourceId) or change to the identity or its federated credentials (report F6)."
       scope          = data.azurerm_user_assigned_identity.security_alerts_webapp.id
       category       = "Administrative"
-      operation_name = "Microsoft.ManagedIdentity/identityChanges/assignUserAssignedIdentity/action"
+      operation_name = null
       status         = "Succeeded"
     }
   }

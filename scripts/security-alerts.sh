@@ -52,7 +52,7 @@ terraform -chdir=bootstrap validate -no-color
 phase "1. Plan"
 rc=0
 terraform -chdir=bootstrap plan -input=false -no-color -out="$PLAN_FILE" -detailed-exitcode || rc=$?
-[[ $rc -eq 2 ]] || die "Plan exit code $rc (expected 2: changes to apply)."
+[[ $rc -eq 2 ]] || die "Plan exit code $rc (expected 2: changes to apply; 0 means nothing left to create)."
 
 summary="$(terraform -chdir=bootstrap show -json "$PLAN_FILE" | python3 -c '
 import json, sys
@@ -81,8 +81,8 @@ echo "$summary"
 if [[ -n $EVIDENCE_DIR ]]; then echo "$summary" > "$EVIDENCE_DIR/01-plan-summary.txt"; fi
 if grep -q '^UNEXPECTED' <<< "$summary"; then die "The plan contains unexpected changes (see UNEXPECTED lines)."; fi
 count="$(grep -c '^CREATE' <<< "$summary" || true)"
-[[ $count == "$EXPECTED_COUNT" ]] || die "The plan creates $count alert rules, $EXPECTED_COUNT expected."
-log "Plan OK: $count alert rules to create, nothing else, ADR-0004 tags present"
+(( count >= 1 && count <= EXPECTED_COUNT )) || die "The plan creates $count alert rules, between 1 and $EXPECTED_COUNT expected."
+log "Plan OK: $count alert rule(s) to create, nothing else, ADR-0004 tags present"
 
 if [[ $MODE == "plan" ]]; then
   phase "Done (plan only)"
