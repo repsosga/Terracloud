@@ -53,5 +53,9 @@ is closed.
 
 - [ ] L9: RTO and rebuild.
 - [ ] L10: gitleaks, masked IDs, GitHub history, public repository.
-- [ ] GitHub environment `AZURE` is referenced by no workflow and by no federated
-      credential: confirm it is stale, then delete it.
+- [ ] GitHub environment `AZURE` is referenced by no workflow and by no federated credential: confirm it is stale, then delete it.
+- [ ] Image provenance: the CI identity can push images (AcrPush) and deploy them into the
+      sanctioned web app, which runs with id-lp-tc-d-gwc-001. Assess, then pin images by
+      digest and verify signatures (identified while drafting report v1.3, not rated).
+- [ ] actions/checkout@v4 targets Node.js 20, now forced to Node.js 24 on GitHub runners:
+      upgrade the action in every workflow.
