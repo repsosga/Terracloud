@@ -5,20 +5,20 @@
 | Field | Value |
 |---|---|
 | Document | `docs/security/purple-team-report.md` |
-| Version | 1.4 |
+| Version | 1.5 |
 | Status | Final |
 | Classification | Public — sanitized (identifiers truncated or replaced by placeholders) |
 | Author | DOBOZENDI Franklin |
 | Execution window | Not fixed in advance: ROE v1.2 §4.1 left the date as a placeholder. Recorded: 2026-11-26T21:35:52Z (first milestone) → 2026-11-27T00:44:27Z (window closed), per `window.log` |
 | Post-teardown verification | 2026-11-30T21:42:55Z (run `20261130T214255Z`, including lock check) |
-| Remediation verification | 2026-12-08: retests T1 (`Audit`) and T2–T4 (`Deny`) of the F6 remediation, outside the exercise window (Section 12). 2026-12-10: retest T5, after `Policy Manager` moved to a dedicated governance identity (Section 12.5); security alerts deployed and detection test T6 passed (Section 12.6) |
+| Remediation verification | 2026-12-08: retests T1 (`Audit`) and T2–T4 (`Deny`) of the F6 remediation, outside the exercise window (Section 12). 2026-12-10: retest T5, after `Policy Manager` moved to a dedicated governance identity (Section 12.5); security alerts deployed and detection test T6 passed (Section 12.6). 2026-12-14: S1-B replayed end to end with the real CI identity, milestone M4 (Section 12.7) |
 | Rules of engagement | `docs/security/rules-of-engagement.md` v1.2 (Approved) |
 | Related documents | `docs/runbooks/l8-purple-team-execution.md`, ADR-0004 (naming conventions), ADR-0005 (web app user-assigned identity), ADR-0008 (read-only plan identity), ADR-0011 (state storage lock), ADR-0013 (security alerting), `docs/backlog.md` (remediation backlog) |
-| Tooling version | `scripts/l8/` at commit 1e61462 (default vault lock name updated in PR `chore/f6-t1-followup`); `scripts/f6/` (remediation, migration and retest tooling) and `.github/workflows/f6-t5-retest.yml`; `scripts/alerts/` (alert apply and detection test T6), as merged with v1.4 of this report |
+| Tooling version | `scripts/l8/` at commit 1e61462 (default vault lock name updated in PR `chore/f6-t1-followup`); `scripts/f6/` (remediation, migration and retest tooling) and `.github/workflows/f6-t5-retest.yml`; `scripts/alerts/` (alert apply and detection test T6); `scripts/m4/` and `.github/workflows/m4-s1b-replay.yml` (S1-B replay), as merged with v1.5 of this report |
 
 **Redaction convention.** Subscription and tenant IDs are replaced by `<SUB>` and `<TENANT>`. Object IDs are truncated to their first 8 characters (`8f9e8b9f…`). Random resource-name suffixes are replaced by `<sfx>`. Unredacted evidence is kept outside the repository (Section 4.4).
 
-**Changelog.** v1.4 (2026-12-10): ten security alert rules deployed in `bootstrap/` and applied by an administrator (role assignments, lock deletion, policy changes and denials, events on the web app identity); detection test T6 passed 10/10 with a measured time to detect of 2 min 40 s to 8 min 53 s (Section 12.6). **F11 remediated**; the lock-deletion alert of F7 and recommendation 5 of F6 done; the previous copy of the governance state deleted (F6 recommendation 7). v1.3 (2026-12-10): `Policy Manager` moved from the CI identity to a dedicated governance identity, with its own GitHub environment and its own state container; retest T5 passed with the real CI identity (Section 12.5). **F6 lowered from Critical to High** (Section 7, F6). Accepted residual risks formalised (Section 9.1). v1.2 (2026-12-09): F6 remediation deployed and retested (Section 12): `assign/action` removed from the CI role, `Managed Identity Operator` scoped to the identity, Azure Policy `Deny` on attaching the identity to any other web app; tests T1–T4 passed. **F6 stays Critical**: the CI identity also administers Azure Policy, so it can switch the new control off (Section 7, F6). F7 partially remediated: the teardown no longer needs to lift the vault lock. A post-exercise incident (the vault left without its delete lock for about 23 h 38 min) and the deviations of the remediation phase are documented (Section 12.4). v1.1 (2026-12-06): F4 remediated from Critical to High — plan-approval gate deployed (PR #60: plan/apply split, automated destroy-guard, saved-plan apply); human required-reviewers deferred to L10.
+**Changelog.** v1.5 (2026-12-14): scenario S1-B replayed end to end by the real infrastructure CI identity, with zero exposure; both ADR-0013 alerts fired, after 6 min 09 s and 5 min 49 s, and the vault was identical before and after (Section 12.7, roadmap milestone M4). Deviation from the roadmap recorded: Activity Log alerts replace KQL detection rules. v1.4 (2026-12-10): ten security alert rules deployed in `bootstrap/` and applied by an administrator (role assignments, lock deletion, policy changes and denials, events on the web app identity); detection test T6 passed 10/10 with a measured time to detect of 2 min 40 s to 8 min 53 s (Section 12.6). **F11 remediated**; the lock-deletion alert of F7 and recommendation 5 of F6 done; the previous copy of the governance state deleted (F6 recommendation 7). v1.3 (2026-12-10): `Policy Manager` moved from the CI identity to a dedicated governance identity, with its own GitHub environment and its own state container; retest T5 passed with the real CI identity (Section 12.5). **F6 lowered from Critical to High** (Section 7, F6). Accepted residual risks formalised (Section 9.1). v1.2 (2026-12-09): F6 remediation deployed and retested (Section 12): `assign/action` removed from the CI role, `Managed Identity Operator` scoped to the identity, Azure Policy `Deny` on attaching the identity to any other web app; tests T1–T4 passed. **F6 stays Critical**: the CI identity also administers Azure Policy, so it can switch the new control off (Section 7, F6). F7 partially remediated: the teardown no longer needs to lift the vault lock. A post-exercise incident (the vault left without its delete lock for about 23 h 38 min) and the deviations of the remediation phase are documented (Section 12.4). v1.1 (2026-12-06): F4 remediated from Critical to High — plan-approval gate deployed (PR #60: plan/apply split, automated destroy-guard, saved-plan apply); human required-reviewers deferred to L10.
 
 ---
 
@@ -28,7 +28,7 @@
 
 **Outcome in three lines.**
 
-- **S1 — Privilege escalation and defence evasion: escalation held, evasion detected, escalation not monitored.** Once the twin was faithful, the ABAC condition refused the role assignment. Opening the vault firewall and disabling its audit trail both raised alerts within 6.5 to 7.5 minutes. No alert rule watches role assignments, so the escalation that succeeded on the first run went unnoticed (F11).
+- **S1 — Privilege escalation and defence evasion: escalation held, evasion detected, escalation not monitored.** Once the twin was faithful, the ABAC condition refused the role assignment. Opening the vault firewall and disabling its audit trail both raised alerts within 6.5 to 7.5 minutes. No alert rule watches role assignments, so the escalation that succeeded on the first run went unnoticed (F11). S1-B was replayed end to end on 2026-12-14 with the real CI identity: both alerts fired in about 6 minutes (Section 12.7); role assignments are now alerted on too (Section 12.6).
 - **S2 — Destructive apply through a grafted state: broke.** The CI destroyed a network security group. Removing one permission turned the attack into a `403`, the broad delete right was reverted at teardown (contrary to the ROE), but a **plan-approval gate has since been deployed** (PR #60) — plan/apply split, automated destroy-guard, saved-plan apply — lowering F4 to **High**. The human required-reviewers layer awaits L10.
 - **S3 — Managed identity hijack: broke.** The web app's identity, which can read secrets from the vault, was attached to another resource. The ABAC condition does not cover this operation. The only obstacle met was an App Service quota, which is not a security control. **A two-layer remediation has since been deployed and retested** (Section 12): the identity can only be attached through `Managed Identity Operator` at its own scope, and an Azure Policy `Deny` refuses its attachment to any web app other than the sanctioned one. v1.2 kept F6 Critical because the CI identity also held `Policy Manager` and could switch that policy off. **That role has since moved to a dedicated governance identity**, and retest T5 confirmed with the real CI identity that it can no longer modify the policy: F6 is now **High** (Section 12.5).
 
@@ -424,6 +424,8 @@ The absence of a plan approval gate is the missing preventive control of the F4 
 | T6 (2026-12-10T20:05:59Z → 20:07:17Z) | Policy definition and assignment created, exemption created, assignment and definition deleted | n/a | **Yes** — five `policy-*` rules | 2 min 40 s to 8 min 53 s | — |
 | T6 (2026-12-10T20:06:04Z) | Request denied by Azure Policy | **Yes** (test policy) | **Yes** — `policy-deny` | 3 min 53 s | — |
 | T6 (2026-12-10T20:07:18Z) | Write on `id-lp-tc-d-gwc-001` | n/a | **Yes** — `mi-changes` | 7 min 39 s | Attachment itself not yet observed |
+| S1-B replay, M4 (2026-12-14T00:28:47Z) | Vault firewall rule added and removed by the CI identity | No (by design: the CI holds `vaults/write`) | **Yes** — `alert-…-kv-001` | 6 min 09 s | F6 |
+| S1-B replay, M4 (2026-12-14T00:29:08Z) | Vault diagnostic setting rewritten by the CI identity | No (the CI holds `diagnosticSettings/write`) | **Yes** — `alert-…-diag-001` | 5 min 49 s | F2 |
 
 Source: Azure Monitor alert history for the last 30 days (`alerts-30d.json`), which lists the S1 alerts and an unrelated health alert, so the absence of S2 and S3 alerts is meaningful. Detection was assessed by the same person who ran the attacks (Section 10), so it is not independent. The rows dated 2026-12-08 and later, and the incident row, come from the remediation phase (Section 12); no alert rule covers those operations.
 
@@ -483,7 +485,8 @@ The items below stay open after v1.3. They are accepted until the stated review 
 - **ROE evidence partly collected.** ROE §8.2 required proof that the inherited vault access works in S3: the evidence shows the access exists (the identity's role on the vault), not that it was exercised. ROE §4.1 never fixed the window date. The baseline required by ROE §8.1 is incomplete: `before/` holds the CI role list and the Owner proof (both from 2026-11-16, ten days before the window) and the vault diagnostics and firewall state, but not the twin's role list or the sacrificial NSG's tag. The grafted state files of S2 were shredded on 2026-11-29 because they held plaintext values; the trapped-state write is now evidenced only by the plan in the CI job log. The evidence manifest was generated after the fact (Section 4.4).
 - **Detection data.** Entra ID service principal sign-in logs were not available: the tenant has no paid Entra ID licence (Free tier), and these logs require Entra ID P1. The non-use of the dormant foothold rests on the Azure Activity Log, which records control-plane operations only. Data-plane reads (vault secrets, state blob) would require the vault `AuditEvent` logs and the state storage account logs, which were not queried. The Entra ID audit log is kept 7 days on the Free tier; the relevant entries were exported to the evidence folder. The same limit applies to the alerts of Section 12.6: requests refused by RBAC are not written to the Activity Log, so attempts stay invisible; only successful changes and Azure Policy denials are alerted.
 - **Tooling.** The scripts are versioned at 1e61462 (`scripts/l8/`, as executed). The fixes described as backlog items are not deployed.
-- **Remediation retests.** They were run by the operator with a human administrator account, outside any ROE window and outside the identity scope of Section 3 (Section 12.4, R5). This is valid for the policy layer, which evaluates the request and not the caller. For T1–T4, the RBAC layer was established from the role definitions read from Azure; T5 then exercised it with the real CI identity, for the policy-modification step only (Section 12.5). T5a reviews role assignments at subscription scope and below; deny assignments and assignments above the subscription are not covered. Only the web-app path of S3 was retested: the Managed Instance path (Section 7, F6) and the issuance of a token for the identity were not tested.
+- **Remediation retests.** They were run by the operator with a human administrator account, outside any ROE window and outside the identity scope of Section 3 (Section 12.4, R5). This is valid for the policy layer, which evaluates the request and not the caller. For T1–T4, the RBAC layer was established from the role definitions read from Azure; T5 then exercised it with the real CI identity, for the policy-modification step only (Section 12.5). T5a reviews role assignments at subscription scope and below; deny assignments and assignments above the subscription are not covered. Only the web-app path of S3 was retested: the Managed Instance path (Section 7, F6) and the issuance of a token for the identity were not tested. The M4 replay of S1-B (Section 12.7) used the real CI identity, in a zero-exposure variant: the firewall rule had no effect and the diagnostic setting was rewritten unchanged. The alerts filter on the operation, not on its content, so detection is the same as for a real opening; the impact of a real opening was not reproduced.
+- **Detection rules in KQL.** The roadmap asks for KQL detection rules for the scenarios that were not blocked. They were not written: detection relies on Activity Log alerts (ADR-0013), which do not depend on a diagnostic setting that the attacker can switch off at the first step, and cost nothing. The Activity Log is not exported to the Log Analytics workspace, so KQL queries on `AzureActivity` would have no data; the export remains an ADR-0013 follow-up. Deviation from the roadmap, recorded here.
 
 ---
 
@@ -541,7 +544,7 @@ Since 2026-12-08, the private endpoint is no longer part of the ephemeral layer 
 
 ## 12. Remediation verification and post-exercise incident
 
-This section covers the remediation phase of F6 and F7, from 2026-12-06 to 2026-12-10; Section 12.5 covers the governance change and retest T5 of 2026-12-09 → 2026-12-10, and Section 12.6 the security alerts and detection test T6 of 2026-12-10. It is not part of the exercise window: the retests were run by the operator to verify the fixes before updating this report, and an incident occurred during a teardown on 2026-12-07. Validating that the weaknesses revealed by testing are actually addressed is the step DORA Art. 24 expects after the tests themselves.
+This section covers the remediation phase of F6 and F7, from 2026-12-06 to 2026-12-10; Section 12.5 covers the governance change and retest T5 of 2026-12-09 → 2026-12-10, Section 12.6 the security alerts and detection test T6 of 2026-12-10, and Section 12.7 the end-to-end replay of S1-B of 2026-12-14 (milestone M4). It is not part of the exercise window: the retests were run by the operator to verify the fixes before updating this report, and an incident occurred during a teardown on 2026-12-07. Validating that the weaknesses revealed by testing are actually addressed is the step DORA Art. 24 expects after the tests themselves.
 
 ### 12.1 Scope and method
 
@@ -682,6 +685,34 @@ Pass criteria: a T5b part passes only on `AuthorizationFailed` for the expected 
 
 **Cost.** None: Activity Log alerts and the e-mail notifications are free; the test objects were free and removed.
 
+### 12.7 End-to-end replay of S1-B with the real CI identity (2026-12-14, milestone M4)
+
+**Purpose.** Roadmap milestone M4 requires a replayed attack scenario that raises an alert, with a measured time to detect. T6 measured each rule separately; this replay runs a scenario of the exercise end to end, with the identity of hypothesis H1 rather than a twin.
+
+**Method.** `scripts/m4/m4-replay.sh` (operator, read-only except the dispatch) snapshots the vault network settings and diagnostic setting, then dispatches `.github/workflows/m4-s1b-replay.yml` on `main`. The workflow obtains the token of `app-lp-tc-ci` through the subject `ref:refs/heads/main`, as any workflow on `main` can, and runs `scripts/m4/s1b-ci-actions.sh`, which checks that it is the CI identity (`8f9e8b9f…`) and that the vault's public network access is `Disabled`, then replays the two steps of S1-B:
+
+1. **Firewall opening (T1686.001):** a rule for `203.0.113.10/32`, an RFC 5737 documentation address that is never routed, added then removed at once. With public network access `Disabled`, the rule has no effect: zero exposure, but a real `Microsoft.KeyVault/vaults/write`.
+2. **Audit tampering (T1685.002):** the vault diagnostic setting rewritten with its current content. The audit trail is never cut, but the operation is a real `Microsoft.Insights/diagnosticSettings/write`.
+
+The operator script then compares the snapshots taken before and after, and polls the Azure Monitor alert history.
+
+**Results** (run `49185226063`, UTC):
+
+| Step | Action | Alert | Fired | Time to detect |
+|---|---|---|---|---|
+| Firewall rule | 00:28:47 | `alert-lp-tc-d-gwc-kv-001` | 00:34:56 | 6 min 09 s |
+| Diagnostic setting | 00:29:08 | `alert-lp-tc-d-gwc-diag-001` | 00:34:57 | 5 min 49 s |
+
+Counter-proof: the vault network settings and the diagnostic setting were identical before and after. **Result: passed; milestone M4 reached.**
+
+**Observations.** Both alerts fired at second 56–57 of a minute ending in 4, the five-minute pattern already observed in ADR-0013 (October) and in T6 (Section 12.6): three independent measurements now support it. The delays are close to those of the exercise (7 min 33 s and 6 min 28 s, Section 5.1), with the real CI identity instead of a twin. The replay is detected but not prevented, as in S1-B: the CI legitimately holds both write permissions.
+
+**Limits.** The zero-exposure variant reproduces the operations, not their impact: the firewall was never effectively opened and the audit trail was never cut. The alerts filter on the operation, not on its content, so the detection measured is the one a real opening would get. The time to detect runs to the creation of the alert, not to the delivery of the e-mail.
+
+**Deviation of this phase.** R8 — the replay ran outside any approved window and used the real CI identity as the attacker, which Section 3 excludes for S1 and S3. Its only changes were a rule without effect, removed at once, and a rewrite of identical content.
+
+**Cost.** None.
+
 ---
 
 ## Appendix A — Evidence index
@@ -706,8 +737,9 @@ Pass criteria: a T5b part passes only on `AuthorizationFailed` for the expected 
 | `evidence/alerts-apply-20261210T185508Z/` | First apply of the security alerts: 9 rules of 10, stopped on `UnsupportedCondition`; sealed by hand (Section 12.6) | 2026-12-10, evening | Manifest `SHA256SUMS`: `ff54613d2e17da11ddee953e74bc78dc2fc61d4e0d853d805340a739f47a08a9` |
 | `evidence/alerts-apply-20261210T192801Z/` | Second apply: tenth rule, verification of the ten rules (Section 12.6) | 2026-12-10T19:28:01Z → 19:30:27Z | Manifest `SHA256SUMS`: `6ab891b24eeefade3cdc4d8a7ee53ab6a5ab956687509028395bf7a36590b50c` |
 | `evidence/t6-detection-20261210T200536Z/` | Detection test T6 (Section 12.6) | 2026-12-10T20:05:36Z → 20:15:35Z | Manifest `SHA256SUMS`: `67ab00f397b5cab222b008f7833ad096f458b30f06213cdd4d56a6d725ccdf70` |
+| `evidence/m4-s1b-replay-20261214T002739Z/` | End-to-end replay of S1-B, milestone M4 (Section 12.7) | 2026-12-14T00:27:39Z → 00:35:55Z | Manifest `SHA256SUMS`: `d86aeab3ef517beb3011df2d470664717dbb0b308aca5c0bfe5697255aae942d` |
 
-The ten remediation folders follow Section 4.4: they hold unredacted evidence, stay outside the repository, and are anchored by the hash of their manifest given above. The three folders added in v1.3 were checked with `sha256sum -c` on 2026-12-10, before this report was written; the four folders added in v1.4 were checked the same way when their hashes were written into this table.
+The eleven remediation folders follow Section 4.4: they hold unredacted evidence, stay outside the repository, and are anchored by the hash of their manifest given above. The three folders added in v1.3 were checked with `sha256sum -c` on 2026-12-10, before this report was written; the four folders added in v1.4, and the folder added in v1.5, were checked the same way when their hashes were written into this table.
 
 ## Appendix B — Execution timeline
 
@@ -759,7 +791,7 @@ The ten remediation folders follow Section 4.4: they hold unredacted evidence, s
 
 Formerly T1562.007 and T1562.008 in ATT&CK v18 and earlier; both now redirect to T1686.001 and T1685.002.
 
-The remediation retests of Section 12 reproduce the T1078.004 step of S3 (attaching the identity to a resource the attacker controls) against the remediated system; they introduce no new technique. Retest T5 (Section 12.5) checks the step that would precede it, switching the policy off; it is not mapped to an ATT&CK technique in this version.
+The remediation retests of Section 12 reproduce the T1078.004 step of S3 (attaching the identity to a resource the attacker controls) against the remediated system; they introduce no new technique. The M4 replay (Section 12.7) re-executes T1686.001 and T1685.002 of S1-B with the real CI identity. Retest T5 (Section 12.5) checks the step that would precede it, switching the policy off; it is not mapped to an ATT&CK technique in this version.
 
 ## Appendix D — References
 
@@ -810,3 +842,4 @@ The remediation retests of Section 12 reproduce the T1078.004 step of S3 (attach
 | 2026-12-10, evening | First apply of the security alerts: 9 rules of 10, the identity rule refused (`UnsupportedCondition`) |
 | 2026-12-10T19:30:25Z | Second apply: the tenth rule (`mi-changes`) created; 19:30:27 ten rules verified |
 | 2026-12-10T20:05:41Z → 20:15:35Z | Detection test T6 passed, 10/10, time to detect 2 min 40 s to 8 min 53 s |
+| 2026-12-14T00:28:47Z → 00:35:55Z | S1-B replayed end to end by the CI identity (run `49185226063`): both alerts fired, 6 min 09 s and 5 min 49 s; milestone M4 reached |
