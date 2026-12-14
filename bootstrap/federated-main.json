@@ -1,5 +1,0 @@
-{
-  "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:repsosga@65459868/Terracloud@1335438826:ref:refs/heads/main",
-  "audiences": ["api://AzureADTokenExchange"]
-}
