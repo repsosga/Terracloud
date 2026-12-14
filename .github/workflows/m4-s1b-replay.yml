@@ -1,0 +1,52 @@
+# Roadmap milestone M4 - replay of scenario S1-B (defence evasion on the vault)
+# with the REAL infrastructure CI identity (hypothesis H1).
+#
+# A job on main without an environment presents the OIDC subject
+# ref:refs/heads/main, accepted by the "github-main" federated credential of
+# app-lp-tc-ci: exactly what a compromised infrastructure CI can obtain.
+#
+# Zero exposure by design: the firewall rule uses a documentation address
+# (RFC 5737) while public network access stays Disabled, and is removed at
+# once; the diagnostic setting is rewritten unchanged. The ADR-0013 alerts
+# alert-lp-tc-d-gwc-kv-001 and alert-lp-tc-d-gwc-diag-001 must fire.
+# Started and measured by scripts/m4/m4-replay.sh.
+name: M4 S1-B replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "m4" to run the replay'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: m4-s1b-replay
+  cancel-in-progress: false
+
+jobs:
+  s1b:
+    name: S1-B replay as the infrastructure CI
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'm4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # No environment on purpose: the subject must stay ref:refs/heads/main.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Azure login (infrastructure CI identity)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: S1-B actions
+        run: bash scripts/m4/s1b-ci-actions.sh
