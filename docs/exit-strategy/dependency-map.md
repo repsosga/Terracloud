@@ -40,7 +40,7 @@ Each axis gets one level: **Critical** (the payment service stops, or an attacke
 | 8 | App Service (plan and Linux web app, container) | Runs the payment platform | `environments/dev` (ephemeral layer) | Critical | Critical | Critical | **Critical** | Low (workload) / Medium (platform settings) |
 | 9 | User-assigned managed identity `id-lp-tc-d-gwc-001` | Web app access to the registry and the vault | `environments/dev` ⚠️ | Critical | Critical | Minor | **Critical** | High |
 | 10 | Container registry `lptcdgwc001<sfx>` (Basic) | Stores the application image | `environments/dev` ⚠️ | Important | Critical | Minor | **Critical** | Low |
-| 11 | Key Vault (private endpoint only), secret `app-demo-secret` | Application secret, read by the web app identity at startup | Vault: `environments/dev`; secret value: nothing ⚠️ | Important | Critical | Critical | **Critical** | Medium |
+| 11 | Key Vault (private endpoint only), secret `app-demo-secret` | Application secret, read by the web app identity at startup | Vault: `environments/dev`; secret value and vault lock: nothing ⚠️ | Important | Critical | Critical | **Critical** | Medium |
 | 12 | Network (VNet, subnets, NSGs, private endpoint, private DNS zone) | Isolation, private access to the vault | `environments/dev` | Important | Important | Minor | **Important** | Medium |
 | 13 | Log Analytics workspace (30 days) | Logs, detection, incident evidence | `environments/dev` | Important | Important | Important | **Important** | Medium |
 | 14 | Application Insights, availability test, metric alert | SLO measurement, availability alerting | `environments/dev` (test and alert: ephemeral layer) | Important | Minor | Important | **Important** | Medium |
@@ -48,7 +48,7 @@ Each axis gets one level: **Critical** (the payment service stops, or an attacke
 | 16 | Security detection (12 Activity Log alerts, guard set, 2 action groups) | Detection of control-plane changes | `bootstrap/security-alerts.tf`, `bootstrap/guard-alerts.sh`, `environments/dev` | Important | Critical | Minor | **Critical** | High |
 | 17 | Resources created by Azure itself (Network Watcher, Smart Detection action group, private endpoint NIC) | Platform side effects | Azure | Minor | Minor | Minor | **Minor** | — |
 
-⚠️ Rows 9 and 10: the CI cannot recreate this resource, its roles grant `read` only (`Microsoft.ManagedIdentity/userAssignedIdentities/write` and `Microsoft.ContainerRegistry/registries/write` are missing). Row 11: no versioned file holds the secret or the way to recreate its value. See section 5.
+⚠️ Rows 9 and 10: the CI cannot recreate this resource, its roles grant `read` only (`Microsoft.ManagedIdentity/userAssignedIdentities/write` and `Microsoft.ContainerRegistry/registries/write` are missing). Row 11: no versioned file holds the secret value (exported, see section 4) nor the vault's own `CanNotDelete` lock, restored by hand on 2026-12-08 after the F7 incident. See section 5.
 
 ### Justifications that are not obvious
 
@@ -84,6 +84,7 @@ Each layer needs the previous one.
 | CI identities vs `create-ci-identities.py` | `evidence/ci-identities-20261214T212052Z` | 0 missing, 0 drift |
 | GitHub configuration vs `create-github-config.py` | `evidence/github-config-20261214T220228Z` | 0 missing, 0 drift (orphan environment `AZURE` known) |
 | Log Analytics content over 30 days (tables, request routes, client IP masking, Key Vault reads) | KQL queries run on 2026-12-14, not sealed | See section 2 justifications |
+| Real export of images, states, logs and secrets (L9 MUST 3) | `evidence/l9-export-20261215T223436Z` | Completed and verified, see `data-export.md` |
 
 The creation mode of the three scripts has not run against Azure or GitHub yet: its first real run is the timed rebuild test (M5).
 
@@ -94,7 +95,8 @@ The creation mode of the three scripts has not run against Azure or GitHub yet: 
 - **Full destruction is an administrator action**: the CI no longer holds `resourceGroups/delete`, and `terraform-destroy-dev` targets the service plan only. The `CanNotDelete` locks on the state and guard resource groups must be lifted deliberately.
 - **The `Plan reviewer` environment only allows protected branches**, while branch protection is not available on the current GitHub plan: its behaviour during M5 is to be observed.
 - **The vault content is not reproducible**: `app-demo-secret` was not created by Terraform, and nothing in the repository holds a way to recreate its value. Its export and restoration are the subject of L9 MUST 3.
-- **Key Vault soft delete**: a deleted vault keeps its name during its retention period. Recreating it with the same name needs a recovery or a purge; to be checked before M5.
+- **Key Vault soft delete** (measured 2026-12-15): retention 7 days, purge protection disabled. A deleted vault keeps its name for 7 days: recreating it with the same name needs a recovery or a purge.
+- **The vault's own lock is not rebuilt by anything**, and it blocks the revocation of any role assigned on the vault: temporary roles must be assigned above it.
 - **A recreated GitHub repository gets a new repository ID**: every federated credential subject changes (immutable subject format). `create-github-config.py` detects it and names the fix.
 
 ## 6. Points to confirm during M5
