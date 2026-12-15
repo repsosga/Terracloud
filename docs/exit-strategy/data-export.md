@@ -43,3 +43,19 @@ Before acting, the script checks that the scopes it uses are not locked themselv
 - **The vault carries its own `CanNotDelete` lock**, restored by hand on 2026-12-08 after the F7 incident and rebuilt by no versioned file. On the first attempt it blocked the revocation of the temporary role; the role was removed by lifting the lock for 7 seconds and recreating it identically (`scripts/l9/remove-vault-break-glass-role.sh`, `evidence/l9-vault-role-removal-20261215T221755Z`).
 - **A failed revocation must not discard an export already read.** On the first attempt, the revocation failure stopped the script before the archive was written. Revocation failures are now reported as alerts, checked again at exit, and the export is still packaged.
 - **The export is a single copy on the administrator's workstation.** A copy outside Azure and outside this workstation is part of the exit strategy (L9 MUST 5).
+
+## 5. Detection of the break-glass accesses
+
+Measured with `scripts/l9/detection-delays.py` over the whole session (2026-12-15, 21:45 to 23:29 UTC), which reads the real condition of every Activity Log alert rule and pairs each matching event with the first alert of that rule fired after it. Evidence: `evidence/detection-delays-20261215T232956Z`.
+
+| Rule | Events | Detected | Time to detect |
+|---|---|---|---|
+| `rbac-write` (role assignment created) | 4 | 4 | 2 min 10 s to 5 min 55 s |
+| `rbac-delete` (role assignment deleted) | 4 | 4 | 3 min 28 s to 6 min 57 s |
+| `kv-001` (vault configuration changed) | 8 | 8 | 3 min 32 s to 5 min 48 s |
+| `lock-delete` (lock deleted) | 1 | 1 | 6 min 59 s |
+| **Total** | **17** | **17** | **2 min 10 s to 6 min 59 s** |
+
+Every break-glass action was detected, including those of the failed first attempt. The delays match the batching already observed in T6 and M4: alerts fire in batches about every five minutes. The revocation refused with `ScopeLocked` raised no alert: the rules only match `Succeeded` operations.
+
+**Detection gap found:** the recreation of the vault lock (`Microsoft.Authorization/locks/write`, 22:18:03) is covered by no rule. An alert therefore reports the lock deletion, but nothing reports that a lock was created or changed; added to the backlog.
