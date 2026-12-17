@@ -10,10 +10,14 @@
 # Terraform apply step):
 #    0  preconditions and barrier: off-site export copy verified, archive
 #       decrypted with the passphrase, Terraform backends reachable
-#    1  disaster: lift the vault lock, az group delete        -> clock starts
+#    1  disaster: lift the vault lock, az group delete        -> clock starts;
+#       then wait until the Activity Log shows no deletion for 10 minutes
+#       (M5 2026-12-17: the deletion made a second pass after the CLI returned)
 #    2  purge the soft-deleted vault (the secret then only exists in the export)
-#    3  terraform apply of environments/dev by the administrator (plan read first)
-#    4  restore the application images from the export into the new registry
+#    3  terraform apply of environments/dev by the administrator (plan read first);
+#       orphaned diagnostic settings that reattach to recreated resources are imported
+#    4  restore the application images from the export into the new registry,
+#       through the registry HTTP API (scripts/m5/push-oci-layout.py)
 #    5  restore app-demo-secret from the export (break-glass, closed by a trap)
 #    6  restart the web app, wait for GET /health = 200      -> SERVICE RTO
 #    7  terraform apply of bootstrap/ by the administrator (plan read first)
@@ -39,6 +43,7 @@ EXPORT_DIR_DEFAULT="evidence/l9-export-20261215T223436Z"
 SECRET_NAME="app-demo-secret"
 HEALTH_TIMEOUT=1800
 PROPAGATION_LIMIT=600
+QUIET_PERIOD=600         # seconds without any deletion event before rebuilding
 
 ts()   { date -u +%Y-%m-%dT%H:%M:%SZ; }
 die()  { echo "STOP: $*" >&2; exit 1; }
@@ -61,7 +66,7 @@ done
 
 # --- Step 0: preconditions and barrier (always run, also when resuming) ----------------
 [[ "$(git rev-parse --show-toplevel 2>/dev/null)" == "$PWD" ]] || die "Run this script from the repository root."
-for tool in az terraform skopeo gpg jq gh curl tar python3 sha256sum shred; do command -v "$tool" >/dev/null || die "$tool is missing."; done
+for tool in az terraform gpg jq gh curl tar python3 sha256sum shred; do command -v "$tool" >/dev/null || die "$tool is missing."; done
 : "${ALERT_EMAIL:?Set ALERT_EMAIL (guard and alert address)}"
 : "${OFFSITE_DIR:?Set OFFSITE_DIR (off-site copy of the export, e.g. /mnt/e/terracloud-export-20261215)}"
 EXPORT_DIR="${EXPORT_DIR:-$EXPORT_DIR_DEFAULT}"
@@ -123,7 +128,6 @@ finish() {
   local rc=$?
   set +e
   close_vault
-  skopeo logout --all >/dev/null 2>&1
   cleanup_work
   if (( rc != 0 )); then
     log "M5 interrupted (exit code $rc). Fix the cause, then resume with: --resume $OUT --from <step>"
@@ -185,6 +189,20 @@ if step 1; then
   az group delete -n "$DEV_RG" --yes
   mark T0
   log "DISASTER $DEV_RG deleted — clock started"
+  # The deletion can keep running after the CLI returns: wait for a quiet Activity Log.
+  # shellcheck disable=SC1091
+  source "$OUT/times.env"
+  since="$(date -u -d "@$T_DELETE_START" +%Y-%m-%dT%H:%M:%SZ)"
+  while :; do
+    last="$(az monitor activity-log list --resource-group "$DEV_RG" --start-time "$since" --max-events 5000 \
+      --query "max([?contains(operationName.value, 'delete')].eventTimestamp)" -o tsv 2>/dev/null || true)"
+    last_s="$(date -u -d "${last:-$since}" +%s)"
+    quiet=$(( $(date -u +%s) - last_s ))
+    (( quiet >= QUIET_PERIOD )) && break
+    log "Deletion still active (last deletion event ${quiet}s ago), waiting"
+    sleep 60
+  done
+  mark T1_QUIET; log "OK no deletion event for ${QUIET_PERIOD}s"
 fi
 
 # --- Step 2: purge the soft-deleted vault -------------------------------------------------
@@ -203,7 +221,19 @@ if step 3; then
   tf_plan_guard environments/dev m5.tfplan
   echo "Full plan: terraform -chdir=environments/dev show m5.tfplan"
   pause "Step 3 APPLIES environments/dev as administrator. Read the plan first."
-  terraform -chdir=environments/dev apply -input=false m5.tfplan
+  # Orphaned diagnostic settings of deleted resources reattach to the recreated ones (documented
+  # Azure behaviour): import them and apply again. Only diagnostic settings are imported this way.
+  for attempt in 1 2 3; do
+    if terraform -chdir=environments/dev apply -input=false m5.tfplan 2>&1 | tee "$WORK/apply.log"; then break; fi
+    address="$(grep -oE 'with (azurerm_monitor_diagnostic_setting\.[A-Za-z0-9_-]+),' "$WORK/apply.log" | head -1 | sed -E 's/with (.*),/\1/')"
+    id="$(grep -oE 'A resource with the ID "[^"]+" already exists' "$WORK/apply.log" | head -1 | sed -E 's/A resource with the ID "([^"]+)".*/\1/')"
+    [[ -n "$address" && -n "$id" && "$attempt" -lt 3 ]] || die "terraform apply of environments/dev failed: see the output above."
+    log "Orphaned diagnostic setting found for $address: importing it"
+    terraform -chdir=environments/dev import -input=false "$address" "$id"
+    terraform -chdir=environments/dev plan -input=false -out=m5.tfplan >/dev/null
+    tf_plan_guard environments/dev m5.tfplan
+    pause "Step 3 APPLIES environments/dev again after the import. Read the new plan first."
+  done
   rm -f environments/dev/m5.tfplan
   mark T3; log "OK environments/dev applied"
 fi
@@ -213,16 +243,14 @@ WEBAPP="$(az webapp list -g "$DEV_RG" --query '[0].name' -o tsv)"
 # --- Step 4: restore the images from the export ----------------------------------------------
 if step 4; then
   [[ -n "$ACR" ]] || die "No registry in $DEV_RG."
-  az acr login -n "$ACR" --expose-token --query accessToken -o tsv 2>/dev/null \
-    | skopeo login --username 00000000-0000-0000-0000-000000000000 --password-stdin "$ACR.azurecr.io" >/dev/null
-  mapfile -t TAGS < <(jq -r '.manifests[].annotations["org.opencontainers.image.ref.name"]' "$WORK/images-oci/index.json")
-  for tag in "${TAGS[@]}"; do
-    skopeo copy --all --preserve-digests --quiet "oci:$WORK/images-oci:$tag" "docker://$ACR.azurecr.io/$IMAGE_REPO:$tag"
-    want="$(jq -r --arg t "$tag" '.manifests[] | select(.annotations["org.opencontainers.image.ref.name"] == $t) | .digest' "$WORK/images-oci/index.json")"
+  # skopeo cannot read back an OCI layout holding Docker media types (M5 2026-12-17): push
+  # every blob and every manifest byte for byte through the registry HTTP API instead.
+  scripts/m5/push-oci-layout.py "$WORK/images-oci" "$ACR" "$IMAGE_REPO" | tee -a "$OUT/timeline.txt"
+  while read -r tag want; do
     have="$(az acr repository show -n "$ACR" --image "$IMAGE_REPO:$tag" --query digest -o tsv)"
     [[ "$have" == "$want" ]] || die "Restored digest of $tag ($have) differs from the export ($want)."
-    log "OK image $IMAGE_REPO:$tag restored, digest ${want:0:19}… equals the export"
-  done
+    log "OK image $IMAGE_REPO:$tag in the registry, digest ${want:0:19}… equals the export"
+  done < <(jq -r '.manifests[] | "\(.annotations["org.opencontainers.image.ref.name"]) \(.digest)"' "$WORK/images-oci/index.json")
   mark T4
 fi
 
@@ -290,14 +318,15 @@ fi
 # --- Step 9: CI identities (roles, ABAC on the new web app principal) -------------------------------------
 if step 9; then
   echo ">>> Step 9: bootstrap/create-ci-identities.py --create (answer its own confirmation)"
-  bootstrap/create-ci-identities.py --create || die "create-ci-identities.py reported missing, pending or drift: re-run it, then resume --from 9."
+  PYTHONUNBUFFERED=1 bootstrap/create-ci-identities.py --create 2>&1 | tee "$OUT/step9-ci-identities.log" || die "create-ci-identities.py reported missing, pending or drift: re-run it, then resume --from 9."
   mark T9; log "OK CI identities restored"
 fi
 
 # --- Step 10: vault lock back ------------------------------------------------------------------------------
 if step 10; then
   echo ">>> Step 10: bootstrap/guard-alerts.sh (answer its own confirmation)"
-  ALERT_EMAIL="$ALERT_EMAIL" bootstrap/guard-alerts.sh >/dev/null
+  # Output kept (M5 2026-12-17: a masked failure of this step could not be explained).
+  ALERT_EMAIL="$ALERT_EMAIL" bootstrap/guard-alerts.sh 2>&1 | tee "$OUT/step10-guard.log"
   [[ -n "$(az lock list -g "$DEV_RG" --query "[?name=='$KV_LOCK'].id | [0]" -o tsv)" ]] || die "Vault lock not recreated."
   mark T10; log "OK vault lock $KV_LOCK recreated"
 fi
@@ -305,9 +334,9 @@ fi
 # --- Step 11: posture back -> POSTURE RTO ---------------------------------------------------------------------
 if step 11; then
   echo ">>> Step 11: the three check scripts (answer their confirmations)"
-  bootstrap/create-state-backend.sh || die "State backend check failed."
-  bootstrap/create-ci-identities.py || die "CI identities check failed."
-  bootstrap/create-github-config.py || die "GitHub configuration check failed."
+  bootstrap/create-state-backend.sh 2>&1 | tee "$OUT/step11-state-backend.log" || die "State backend check failed."
+  PYTHONUNBUFFERED=1 bootstrap/create-ci-identities.py 2>&1 | tee "$OUT/step11-ci-identities.log" || die "CI identities check failed."
+  PYTHONUNBUFFERED=1 bootstrap/create-github-config.py 2>&1 | tee "$OUT/step11-github-config.log" || die "GitHub configuration check failed."
   log "OK three check scripts compliant"
   n="$(az monitor activity-log alert list -g "$DEV_RG" --query 'length(@)' -o tsv)"
   [[ "$n" -ge 2 ]] || die "The dev alerts (kv-001, diag-001) are not back."
