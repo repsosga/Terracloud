@@ -55,7 +55,7 @@ The provider cannot be reached. Everything must come from outside Microsoft.
 | Step | Action | Proven? |
 |---|---|---|
 | 1. Declare | The platform engineer declares the stressed exit; the management body confirms | — |
-| 2. Retrieve the inputs | Offline copy of the export (USB drive), its passphrase (password manager), offline copy of the repository | Export copy verified by the M5 barrier on 2026-12-17 (`sha256sum -c`, archive decrypted); **no offline copy of the repository yet** (section 6) |
+| 2. Retrieve the inputs | Offline copy of the export (USB drive), its passphrase (password manager), offline copy of the repository | Export copy verified by the M5 barrier on 2026-12-17 (`sha256sum -c`, archive decrypted); **no offline copy of the repository** (accepted, section 6) |
 | 3. Stand up a minimal target | A container runtime, a container registry and a secret store at the target provider | Not tested |
 | 4. Restore | Push the images (`push-oci-layout.py`, any registry implementing the registry HTTP API; its authentication is written for Azure Container Registry and must be adapted); write the secret; start the container | Proven in Azure during M5: same digests, same secret |
 | 5. Service back, degraded | The payment service runs without the Azure controls (policies, alerts, private network) | Not tested outside Azure |
@@ -82,7 +82,7 @@ This strategy is reviewed yearly and after any change of its inputs. The export 
 
 - **No second provider was deployed.** It is out of scope by design (budget, no second account); the timed rebuild proves the reproducibility of the platform, not its portability to another provider.
 - **M5 covered the workload only.** The foundation (state backend, CI identities, GitHub configuration, guard set) is proven by its check scripts, not by a destruction.
-- **The stressed exit depends on Microsoft for its own inputs.** The repository is on GitHub (Microsoft); no offline copy of it exists yet. Action: add a `git bundle` of the repository to the export.
+- **The stressed exit depends on Microsoft for its own inputs.** The repository is on GitHub (Microsoft) and no offline copy of it exists: if GitHub is lost, the infrastructure code is lost with it, and only the data can be restored. Accepted on 2026-12-18; not planned.
 - **One offline copy of the export, on a USB drive,** and its passphrase in a password manager: both are single points of failure. Action: a second copy outside Microsoft and outside the workstation.
 - **The export is manual.** The recovery point of the logs is the date of the last export. Action: an export cadence.
 - **The image restore script authenticates to Azure Container Registry only.** It must be adapted to the target registry's authentication.

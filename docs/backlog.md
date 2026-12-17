@@ -65,3 +65,11 @@ is closed.
 - [ ] The bootstrap/ state is in container `tfstate`, which the infrastructure CI identity can
       write (S2 pattern against administrator applies): move it to a dedicated container.
 - **No rule watches lock creation or change** (found 2026-12-16, L9 detection measurement). `Microsoft.Authorization/locks/write` is covered by no Activity Log alert: a lock deletion is alerted, but its replacement, or a new `ReadOnly` lock that would block deployments, is not. Not rated.
+
+Zone redundancy of the App Service plan (finding Z1). The plan runs one instance and the code requests no zone redundancy: the loss of one zone can stop the payment service. Production requirement: zone_balancing_enabled = true and at least two instances (doubles the plan's cost). Source: docs/exit-strategy/concentration-risk.md, section 3.
+Make the region a single input. environments/dev/resource-group.tf holds a literal location that bypasses var.location; the governance root and the bootstrap scripts hold their own. Source: concentration risk assessment, section 4.4.
+Region-independent resource names. The region code gwc is in the names of 37 files, backends included, and the storage account, registry and vault names are global: a rebuild in France Central needs new names everywhere. Source: section 4.4.
+State recovery for a rebuild in another region. Decide between restoring the exported states and importing the surviving subscription-level resources into empty states; test it. Source: section 4.4, item 4.
+Prove the recovery region with a deployment. The read-only check met the necessary conditions in France Central; capacity and quota are only proven by deploying (short-lived, then destroyed). Source: section 4.3.
+Record the recovery region decision as an ADR (France Central; Germany North rejected). Source: section 4.3.
+No policy enforces EU data residency. No assignment restricts the location of resources: nothing prevents a deployment outside the EU. Found by scripts/l9/concentration-facts.sh, outside the scope of the assessment.
