@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates the guard set watching the dev alerting configuration (ADR-0013)
-# and the deletion locks protecting the Terraform state and the guard set (ADR-0011, ADR-0013).
+# and the deletion locks protecting the Terraform state, the guard set and the dev Key Vault
+# (ADR-0011, ADR-0013, purple team finding F7).
 set -euo pipefail
 
 : "${ALERT_EMAIL:?Set ALERT_EMAIL before running this script}"
@@ -11,10 +12,12 @@ echo "Alerts will be sent to: ${ALERT_EMAIL}"
 readonly LOCATION="germanywestcentral"
 readonly SEC_RG="rg-lp-tc-d-gwc-sec-001"
 readonly STATE_RG="rg-lp-tc-state-gwc-001"
+readonly DEV_RG="rg-lp-tc-d-gwc-001"
 readonly AG_NAME="ag-lp-tc-d-gwc-guard-001"
+readonly KV_LOCK_NAME="lock-lp-tc-d-gwc-kv-001"
 
 SUB_ID=$(az account show --query id -o tsv)
-DEV_RG_ID="/subscriptions/${SUB_ID}/resourceGroups/rg-lp-tc-d-gwc-001"
+DEV_RG_ID="/subscriptions/${SUB_ID}/resourceGroups/${DEV_RG}"
 
 echo "Subscription: $(az account show --query name -o tsv)"
 read -r -p "Continue on this subscription? [y/N] " answer
@@ -50,6 +53,13 @@ create_guard_alert "alert-lp-tc-d-gwc-guard-alert-001" \
 az group lock create -g "$SEC_RG" -n "lock-lp-tc-d-gwc-sec-001" --lock-type CanNotDelete --notes "Protects the guard alerts (ADR-0013)"
 az group lock create -g "$STATE_RG" -n "lock-lp-tc-state-gwc-001" --lock-type CanNotDelete \
   --notes "Protects the Terraform state (ADR-0011)"
+KV_ID=$(az keyvault list -g "$DEV_RG" --query "[0].id" -o tsv 2>/dev/null || true)
+if [[ -n "$KV_ID" ]]; then
+  az lock create --name "$KV_LOCK_NAME" --resource "$KV_ID" --lock-type CanNotDelete \
+    --notes "Protects the dev Key Vault from deletion (purple team finding F7)"
+else
+  echo "No Key Vault in ${DEV_RG} yet: lock ${KV_LOCK_NAME} skipped, re-run this script once the vault exists"
+fi
 # 5. Final state
 az monitor activity-log alert list -g "$SEC_RG" --query "[].{name:name, enabled:enabled}" -o table
 az lock list --query "[].{name:name, level:level, scope:id}" -o table

@@ -64,3 +64,4 @@ is closed.
       no rule watches the guard action group itself; the guard layer is not in Terraform.
 - [ ] The bootstrap/ state is in container `tfstate`, which the infrastructure CI identity can
       write (S2 pattern against administrator applies): move it to a dedicated container.
+- **No rule watches lock creation or change** (found 2026-12-16, L9 detection measurement). `Microsoft.Authorization/locks/write` is covered by no Activity Log alert: a lock deletion is alerted, but its replacement, or a new `ReadOnly` lock that would block deployments, is not. Not rated.
