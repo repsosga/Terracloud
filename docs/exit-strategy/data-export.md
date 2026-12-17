@@ -22,8 +22,8 @@ The Key Vault backup format was deliberately not used: it can only be restored i
 | Data | Restoration |
 |---|---|
 | Archive | `gpg --decrypt export.tar.gz.gpg \| tar -xz -C <dir>` (passphrase kept in the administrator's password manager) |
-| Images | `skopeo copy --all oci:images-oci:<tag> docker://<any OCI registry>/<repository>:<tag>` |
-| Secret | `az keyvault secret set --vault-name <vault> -n app-demo-secret --file secrets/app-demo-secret`, or the equivalent command of any secret manager |
+| Images | `scripts/m5/push-oci-layout.py images-oci <registry> <repository>`: pushes every blob and every manifest byte for byte through the registry HTTP API, so the digests are those of the export. Not `skopeo copy oci:…`: skopeo refuses to read back this layout (section 4). Proven during M5 on 2026-12-17 |
+| Secret | `az keyvault secret set --vault-name <vault> -n app-demo-secret --file secrets/app-demo-secret --encoding utf-8`, or the equivalent command of any secret manager. Proven during M5 on 2026-12-17 |
 | States | Specification of what existed. Pushed into a new backend (`terraform state push`) only when the resources they describe still exist; otherwise the rebuild creates new state |
 | Logs | Plain JSON, readable by any tool |
 
@@ -40,6 +40,7 @@ Before acting, the script checks that the scopes it uses are not locked themselv
 ## 4. Findings
 
 - **A digest check does not prove completeness.** The first attempt used `docker save` through Docker Desktop from WSL: the archive held the four image manifests, with digests equal to the registry's, but no layer (20 KB instead of 131 MB). The check only proved the images were the right ones, not that they were restorable. The completeness check now walks every manifest and hashes every blob.
+- **Complete is not restorable.** The image layout was written by `skopeo copy --preserve-digests`, which kept the Docker v2 manifests byte for byte inside an OCI layout; skopeo's own `oci:` transport then refused to read them back (unsupported manifest media type). The completeness check could not see it: it proved every blob was present, not that a tool could push them back. Found during M5 (2026-12-17); the images are restored through the registry HTTP API instead.
 - **The vault carries its own `CanNotDelete` lock**, restored by hand on 2026-12-08 after the F7 incident and rebuilt by no versioned file. On the first attempt it blocked the revocation of the temporary role; the role was removed by lifting the lock for 7 seconds and recreating it identically (`scripts/l9/remove-vault-break-glass-role.sh`, `evidence/l9-vault-role-removal-20261215T221755Z`).
 - **A failed revocation must not discard an export already read.** On the first attempt, the revocation failure stopped the script before the archive was written. Revocation failures are now reported as alerts, checked again at exit, and the export is still packaged.
 - **The export is a single copy on the administrator's workstation.** A copy outside Azure and outside this workstation is part of the exit strategy (L9 MUST 5).
