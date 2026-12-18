@@ -3,7 +3,10 @@ set -euo pipefail
 
 KEY_DIR="$HOME/projects/l8-twin"
 source "$KEY_DIR/twin-ids.env"        # TWIN_APP_ID, TWIN_SP_OBJ
-CI_SP_OBJ="8f9e8b9f-b330-4b68-8ad8-b33aae4e97fb"   # object ID du SP de la CI
+CI_SP_NAME="app-lp-tc-ci"
+# object ID of the CI service principal, resolved by its exact display name
+CI_SP_OBJ=$(az ad sp list --filter "displayName eq '$CI_SP_NAME'" --query "[].id" -o tsv)
+[ "$(printf '%s\n' "$CI_SP_OBJ" | grep -c .)" -eq 1 ] || { echo "ABORT: expected exactly one service principal named $CI_SP_NAME"; exit 1; }
 
 # Lire les attributions DIRECTES de la CI, chacune à son vrai scope
 az role assignment list --assignee "$CI_SP_OBJ" --all \
