@@ -98,7 +98,7 @@ A workspace in a separate subscription was rejected because Lumina Pay uses a si
   | Administrative session (ADR-0009) | `VaultPut` recording the IP rule added to the firewall, then four `SecretList` refused with `403` followed by a `200` |
   | Cause of the administrative `403` | `IsAddressAuthorized = True`, `IsRbacAuthorized = False`, "Assignment: (not found)": RBAC propagation delay of the just-in-time role, about one minute |
   | Secret read by the Web App | `SecretGet` with `200` from `10.20.0.62`, an address of the `appint` subnet, by the user-assigned identity `id-lp-tc-d-gwc-001`; the token references the Web App resource (`xms_az_rid`) |
-  | Refused attempts by the Web App | Each successful read is preceded by a `SecretGet` refused with `403` from `51.116.145.46`, with the same identity and token. This IP is one of the Web App possible outbound addresses: the platform tries the public route, which the vault firewall refuses, then succeeds through the virtual network integration and the private endpoint |
+  | Refused attempts by the Web App | Each successful read is preceded by a `SecretGet` refused with `403` from one of the Web App's possible outbound addresses, in the `AppService.GermanyWestCentral` service tag, with the same identity and token: the platform tries the public route, which the vault firewall refuses, then succeeds through the virtual network integration and the private endpoint |
   | Token properties | Audience restricted to Key Vault, authentication by certificate (`appidacr = 2`), lifetime of about 24 hours, one cached token reused for all reads |
   | Unknown caller | `VaultGet` operations by "Azure Monitor System", a legitimate Microsoft service reading the vault configuration |
 

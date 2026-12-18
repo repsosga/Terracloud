@@ -2,7 +2,9 @@
 set -euo pipefail
 KEY_DIR="$HOME/projects/l8-twin"
 source "$KEY_DIR/twin-ids.env"
-CI_SP_OBJ="8f9e8b9f-b330-4b68-8ad8-b33aae4e97fb"
+CI_SP_NAME="app-lp-tc-ci"
+CI_SP_OBJ=$(az ad sp list --filter "displayName eq '$CI_SP_NAME'" --query "[].id" -o tsv)
+[ "$(printf '%s\n' "$CI_SP_OBJ" | grep -c .)" -eq 1 ] || { echo "ABORT: expected exactly one service principal named $CI_SP_NAME"; exit 1; }
 
 for who in "CI:$CI_SP_OBJ" "TWIN:$TWIN_SP_OBJ"; do
   name=${who%%:*}; id=${who##*:}

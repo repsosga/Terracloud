@@ -3,7 +3,8 @@ set -euo pipefail
 
 # --- Config ---
 TWIN_APP_NAME="app-lp-tc-l8-twin"
-TENANT_ID="6525b7a0-066d-4331-b4b8-7cc8aa19a830"
+TENANT_ID=$(az account show --query tenantId -o tsv)   # tenant of the signed-in account
+: "${TENANT_ID:?az account show returned no tenant ID: run az login first}"
 KEY_DIR="$HOME/projects/l8-twin"
 CERT_DAYS=1            # 24 h
 

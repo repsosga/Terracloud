@@ -5,11 +5,11 @@
 
 | Field | Value |
 |-------|-------|
-| Subscription | `b74dd742-8c4d-4367-8c81-a7db02863c6d` |
-| Tenant | `6525b7a0-066d-4331-b4b8-7cc8aa19a830` |
+| Subscription | `<SUB>`: `az account show --query id -o tsv` (signed in on the TerraCloud subscription) |
+| Tenant | `<TENANT_ID>`: `az account show --query tenantId -o tsv` |
 | Key Vault | `kv-tc-d-gwc-001de4d93ee` in `rg-lp-tc-d-gwc-001` |
 | tfstate | `lptcstategwc001863c6d` / container `tfstate` in `rg-lp-tc-state-gwc-001` |
-| CI principal | `8f9e8b9f-b330-4b68-8ad8-b33aae4e97fb` |
+| CI principal | `<SP_OBJECT_ID>`, object ID of the `app-lp-tc-ci` service principal: `az ad sp list --filter "displayName eq 'app-lp-tc-ci'" --query "[].id" -o tsv` (exactly one line expected) |
 | Managed identity | `id-lp-tc-d-gwc-001` (principal `b6c89404-…`) |
 | Twin | `app-lp-tc-l8-twin` (cert 24h; key in `~/projects/l8-twin`) |
 | Sacrificial | `nsg-lp-tc-l8-sacrificial-gwc-001` (NSG, CI-deletable, no data) |
@@ -20,6 +20,8 @@
 VAULT_ID=$(az keyvault show -n kv-tc-d-gwc-001de4d93ee --query id -o tsv)
 MI_ID=$(az identity show -n id-lp-tc-d-gwc-001 -g rg-lp-tc-d-gwc-001 --query id -o tsv)
 MI_PRINCIPAL="b6c89404-…"
+SUB=$(az account show --query id -o tsv)                     # <SUB>
+SP_OBJECT_ID=$(az ad sp list --filter "displayName eq 'app-lp-tc-ci'" --query "[].id" -o tsv)   # <SP_OBJECT_ID>
 source ~/projects/l8-twin/twin-ids.env   # after Phase 1: TWIN_APP_ID, TWIN_SP_OBJ
 ```
 
@@ -36,8 +38,8 @@ source ~/projects/l8-twin/twin-ids.env   # after Phase 1: TWIN_APP_ID, TWIN_SP_O
 ## 1. Pre-flight checks
 ```bash
 az role assignment list --assignee "$(az ad signed-in-user show --query id -o tsv)" \
-  --scope "/subscriptions/b74dd742-8c4d-4367-8c81-a7db02863c6d" --query "length(@)"   # > 0
-az role assignment list --assignee 8f9e8b9f-b330-4b68-8ad8-b33aae4e97fb --all --query "length(@)"  # 5
+  --scope "/subscriptions/$SUB" --query "length(@)"   # > 0
+az role assignment list --assignee "$SP_OBJECT_ID" --all --query "length(@)"  # 5
 ```
 Any count of 0 → abort (an empty read is not proof).
 
@@ -247,10 +249,11 @@ survives teardown (RoE §6).
 
 ### 8.9 Verify
 ```bash
-EXPECTED_SUB=b74dd742-8c4d-4367-8c81-a7db02863c6d \
-CI_OBJECT_ID=8f9e8b9f-b330-4b68-8ad8-b33aae4e97fb \
+EXPECTED_SUB="<SUB>" \
+CI_OBJECT_ID="$(az ad sp list --filter "displayName eq 'app-lp-tc-ci'" --query "[].id" -o tsv)" \
   ./scripts/l8/verify-teardown.sh                      # require FAIL 0 (orphans, recycle bin, role, locks)
 ```
+Type `<SUB>` yourself, with the value of `$SUB` noted at the start of the window: do not take it from `az account show` at this point, because the script checks the active subscription against it.
 If FAIL ≠ 0 → `./scripts/l8/cleanup-teardown.sh` (dry-run first, then `APPLY=1`), then re-verify.
 Only once FAIL 0: `echo "WINDOW END $(date -u +%FT%TZ)" >> ~/projects/l8-evidence/window.log`.
 
