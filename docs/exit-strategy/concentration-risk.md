@@ -31,7 +31,7 @@ Collected on 2026-12-17 with `scripts/l9/concentration-facts.sh` (evidence `evid
 | Log Analytics workspace | `log-lp-tc-d-gwc-001`: replication property absent (API 2025-02-01), never enabled |
 | Region in the code | Default of `environments/dev/variables.tf`; **literal value** in `environments/dev/resource-group.tf`, which bypasses the variable; `governance/policies/policy.tf`; `bootstrap/create-state-backend.sh`, `bootstrap/guard-alerts.sh` and three scripts (`scripts/f6/t2-t4-deny-retest.sh`, `scripts/m5/m5-rebuild.sh`, `scripts/t6-detection-test.sh`) |
 | Region code `gwc` in names | 37 files (Terraform roots, backends, bootstrap, workflows, scripts), per the naming convention (ADR 0004) |
-| Location restriction by policy | None: no assignment has a location parameter, no definition tests the location |
+| Location restriction by policy | Audit only, nothing blocked (rerun on 2026-12-19, evidence `evidence/concentration-facts-20261219T035215Z`, sealed): the custom definition `Allowed Locations` (`governance/policies/policy.tf`), assigned at subscription scope, has the rule `location` `notEquals` `germanywestcentral` and the effect `audit`, with no parameter; no assignment has a location parameter. The run of 2026-12-17 reported none: it searched only the repository, for the JSON form of the rule, which `policy.tf` does not use, and did not read the definitions in Azure |
 | Paired region | Germany North, reported by the subscription; access-restricted (Microsoft region list) |
 | European regions visible | 17, including the four restricted ones (Germany North, France South, Norway West, Switzerland West): visible is not accessible |
 
@@ -88,6 +88,7 @@ The recovery plan does not wait for Microsoft: it rebuilds in a designated regio
 3. **Globally unique names stay taken.** The storage account, the registry and the vault have global DNS names; as long as the originals exist in the lost region, even unreachable, a rebuild elsewhere needs new names, and every file that references them changes.
 4. **The states are lost with the backend.** A new backend starts empty. The resources that survive the region (subscription-level roles and assignments, global alerts) would then collide with Terraform, as the orphaned diagnostic setting did during M5: they must be imported, or their states restored from the export, which dates from 2026-12-15 and predates the M5 rebuild. Not tested.
 5. **The CI role assignments are scoped to the old resource groups.** `create-ci-identities.py` reports them as PENDING and recreates them once the new groups exist.
+6. **The location policy reports the rebuild as non-compliant.** By its rule (§2), the `Allowed Locations` assignment reports every resource it evaluates whose location is not `germanywestcentral`, and that value is a literal in the governance root (item 1): resources rebuilt in France Central would be reported non-compliant. The effect is `audit`, so the rule does not block the deployment. Not tested: nothing was deployed in France Central.
 
 **Duration: not measured.** M5 brought the service back in 32 min 43 s with the code ready for the region. A region change adds the code changes of items 1 to 3 first; no figure is given.
 
