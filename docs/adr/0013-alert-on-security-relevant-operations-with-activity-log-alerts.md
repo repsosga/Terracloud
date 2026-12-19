@@ -126,7 +126,7 @@ The condition is versioned in `bootstrap/ci-dev-role-condition.txt` and applied 
 - Requests refused by RBAC (`AuthorizationFailed`) are not written to the Activity Log (retest T5 on 2026-12-10, as already observed in S1): no rule can alert on them. Requests denied by Azure Policy are written, in the `Policy` category with the status `Failed`.
 - The attachment of the identity is recorded on the identity as `Microsoft.ManagedIdentity/identityChanges/assignUserAssignedIdentity/action`, with the target only in `parentResourceId`. Azure refuses this operation name as an alert condition (`UnsupportedCondition`), and accepts `userAssignedIdentities/assign/action`, which is never written to the Activity Log. The rule `mi-changes` therefore has no operation filter: it covers the attachment and also changes to the identity or its federated credentials.
 
-**Apply and test.** The rules are applied from an up-to-date `main` with `scripts/alerts/apply-security-alerts.sh`, which only accepts a plan that creates these rules with the ADR-0004 tags. Detection test T6 (`scripts/alerts/t6-detection-test.sh`) triggered every rule with a benign action on throwaway objects and passed 10/10 (see *More Information*).
+**Apply and test.** The rules are applied from an up-to-date `main` with `scripts/security-alerts.sh`, which only accepts a plan that creates these rules with the ADR-0004 tags. Detection test T6 (`scripts/t6-detection-test.sh`) triggered every rule with a benign action on throwaway objects and passed 10/10 (see *More Information*).
 
 ## Rejected options
 
