@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Applies the security alert rules of bootstrap/security-alerts.tf from an up-to-date main (plan checked: alert rules only, at most 10), verifies them in Azure and seals the evidence; --plan-only stops after the plan.
 set -euo pipefail
 
 readonly SEC_RG="rg-lp-tc-d-gwc-sec-001"

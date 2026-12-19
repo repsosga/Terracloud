@@ -40,6 +40,15 @@ is closed.
 
 - [ ] ADR "Federated credentials with immutable OIDC subjects".
 - [ ] ADR "Plan/apply identity split with saved plans".
+- [ ] **Before publication (L10): documents cite scripts that are not in the repository.**
+      Fix each reference (point to the real script, or state that the script was not kept):
+      - `docs/adr/0010-deny-network-access-to-the-kudu-scm-site-by-default.md`, line 94: `scripts/kudu-admin-session.sh`
+      - `docs/adr/0013-alert-on-security-relevant-operations-with-activity-log-alerts.md`, line 129:
+        `scripts/alerts/apply-security-alerts.sh` and `scripts/alerts/t6-detection-test.sh`
+        (the scripts in the repository are `scripts/security-alerts.sh` and `scripts/t6-detection-test.sh`)
+      - `docs/security/purple-team-report.md`, line 17: `scripts/alerts/`; line 653:
+        `scripts/f6/delete-old-governance-state.sh`; line 654: `scripts/alerts/apply-security-alerts.sh`;
+        line 658: `scripts/alerts/t6-detection-test.sh`
 
 ## Existing L8 backlog
 

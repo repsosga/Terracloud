@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# L8: compares the role assignments (role and scope) of the CI and twin principals, read-only; conditions are not compared (purple team finding F1).
 set -euo pipefail
 KEY_DIR="$HOME/projects/l8-twin"
 source "$KEY_DIR/twin-ids.env"
