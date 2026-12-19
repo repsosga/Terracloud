@@ -40,15 +40,6 @@ is closed.
 
 - [ ] ADR "Federated credentials with immutable OIDC subjects".
 - [ ] ADR "Plan/apply identity split with saved plans".
-- [ ] **Before publication (L10): documents cite scripts that are not in the repository.**
-      Fix each reference (point to the real script, or state that the script was not kept):
-      - `docs/adr/0010-deny-network-access-to-the-kudu-scm-site-by-default.md`, line 94: `scripts/kudu-admin-session.sh`
-      - `docs/adr/0013-alert-on-security-relevant-operations-with-activity-log-alerts.md`, line 129:
-        `scripts/alerts/apply-security-alerts.sh` and `scripts/alerts/t6-detection-test.sh`
-        (the scripts in the repository are `scripts/security-alerts.sh` and `scripts/t6-detection-test.sh`)
-      - `docs/security/purple-team-report.md`, line 17: `scripts/alerts/`; line 653:
-        `scripts/f6/delete-old-governance-state.sh`; line 654: `scripts/alerts/apply-security-alerts.sh`;
-        line 658: `scripts/alerts/t6-detection-test.sh`
 
 ## Existing L8 backlog
 
@@ -82,3 +73,4 @@ State recovery for a rebuild in another region. Decide between restoring the exp
 Prove the recovery region with a deployment. The read-only check met the necessary conditions in France Central; capacity and quota are only proven by deploying (short-lived, then destroyed). Source: section 4.3.
 Record the recovery region decision as an ADR (France Central; Germany North rejected). Source: section 4.3.
 No policy enforces EU data residency. The only location rule, `Allowed Locations` (assigned at subscription scope), allows only `germanywestcentral` with the effect `audit`: it reports a deployment outside that region, inside or outside the EU, as non-compliant, but prevents none, and it would also report a rebuild in France Central. Found by scripts/l9/concentration-facts.sh (rerun on 2026-12-19; the 2026-12-17 run had missed the rule), outside the scope of the assessment; source: section 2 and section 4.4, item 6.- **Allowed Locations reports the global resources as non-compliant.** The rule allows `germanywestcentral` only, and the 19 resources whose location is `global` (alert rules, action groups) are reported NonCompliant: false positives that hide real ones. Fix: add `global` to the allowed values. Seen on 2026-12-19 in the compliance state, outside the sealed evidence.
+- **ADR 0010 follow-up action not done: no administrator session script for the Kudu SCM site.** ADR 0010 plans a dedicated session script and its runbook, like `scripts/kv-admin-session.sh` for the Key Vault (ADR 0009). Neither exists in the repository or its history (checked on 2026-12-19).

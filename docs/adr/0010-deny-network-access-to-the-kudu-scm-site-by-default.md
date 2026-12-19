@@ -91,7 +91,7 @@ A private endpoint on the Web App was rejected because it applies to both sites:
 
 - Safety nets if the session script fails to close access: the next apply removes the rule (step 4), the end-of-session destroy deletes the ephemeral Web App and its configuration, and the Activity Log records the opening.
 - Follow-up actions:
-  - Write the dedicated session script `scripts/kudu-admin-session.sh` and its runbook. Until then, openings are made manually with `az webapp config access-restriction add --scm-site true` and closed by the next apply or destroy.
+  - Write a dedicated session script for the SCM site (not written: no such script in the repository or its history) and its runbook. Until then, openings are made manually with `az webapp config access-restriction add --scm-site true` and closed by the next apply or destroy.
   - Create an Activity Log alert on `Microsoft.Web/sites/config/write` for the Web App (L6).
   - Send App Service console and HTTP logs to Log Analytics, to reduce the need for Kudu (L6).
   - Re-run the drift test after the migration to azurerm 4.x.
