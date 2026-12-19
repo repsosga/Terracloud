@@ -54,6 +54,8 @@ Unless stated otherwise, run them from the repository root, signed in with `az` 
 | [`export.sh`](l9/export.sh) | Real export of the data and secrets, each export proven complete. | operational | writes (temporary break-glass roles and vault opening, closed at the end) | [Data export](../docs/exit-strategy/data-export.md) |
 | [`detection-delays.py`](l9/detection-delays.py) | Measures the detection delays of the Activity Log alerts over a time window. | operational | read-only | [Data export, §5](../docs/exit-strategy/data-export.md#5-detection-of-the-break-glass-accesses) |
 | [`remove-vault-break-glass-role.sh`](l9/remove-vault-break-glass-role.sh) | One-off fix: removes the temporary `Key Vault Secrets User` role left on the vault by `export.sh`. | one-shot evidence | writes (vault lock lifted, then recreated) | [Data export, §4](../docs/exit-strategy/data-export.md#4-findings) |
+| [`concentration-facts.sh`](l9/concentration-facts.sh) | Read-only facts for the concentration risk assessment: regions, zone and region redundancy, region references in the code, location policies, European regions visible with their pair. | operational | read-only | [Concentration risk, §2](../docs/exit-strategy/concentration-risk.md#2-measured-facts) |
+| [`recovery-region-check.sh`](l9/recovery-region-check.sh) | Read-only check of the necessary conditions for a rebuild in the recovery region (France Central by default): zones, resource types and providers, App Service plan SKU, state backend SKU; it does not prove a deployment succeeds. | operational | read-only | [Concentration risk, §4.3](../docs/exit-strategy/concentration-risk.md#43-recovery-region) |
 
 ## m4: scenario S1-B replayed by the real CI identity
 
@@ -67,6 +69,7 @@ Unless stated otherwise, run them from the repository root, signed in with `az` 
 | Script | Purpose | Kind | Changes Azure/GitHub? | Related document |
 |---|---|---|---|---|
 | [`m5-rebuild.sh`](m5/m5-rebuild.sh) | Timed rebuild of the workload after the loss of the dev resource group. It **starts by deleting that resource group** (the simulated disaster). | operational | writes | [M5 rebuild report](../docs/exit-strategy/m5-rebuild-report.md) |
+| [`push-oci-layout.py`](m5/push-oci-layout.py) | Pushes every tagged image of the exported OCI layout to the registry through its HTTP API, byte for byte, and checks each manifest digest against the export. | helper | writes (blobs and manifests in the registry) | [M5 rebuild report, §4](../docs/exit-strategy/m5-rebuild-report.md#4-findings) |
 
 ## l10: publication checks
 
