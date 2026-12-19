@@ -28,6 +28,18 @@ is closed.
 - [ ] Align `terraform-destroy-dev.yml` with the apply job: reuse the `azure/login`
       session and init the backend with `use_azuread_auth=true` only (one auth
       mechanism per job).
+- [ ] **No required status check is possible yet.** The three PR workflows
+      (`app-pr.yml`, `terraform-dev-pr.yml`, `terraform-governance-pr.yml`) filter on
+      paths, so a check required by the `Protect Main` ruleset would never report on a PR
+      outside those paths and would block it. Fix: a `gate` job that runs on every PR,
+      required by the ruleset. Today, a PR that touches none of the three paths runs no CI;
+      only GitHub push protection applies to it.
+- [ ] **Third-party actions are pinned by tag, not by commit SHA; `allowed_actions: all`.**
+      `aquasecurity/trivy-action@v0.36.0`, `azure/login@v3`, `bridgecrewio/checkov-action@v12`
+      and `hashicorp/setup-terraform@v3` (and `actions/checkout@v4`, `actions/upload-artifact@v4`);
+      `sha_pinning_required: false`. Eight of the nine workflows grant `id-token: write`: a moved
+      tag changes the code that runs with that permission. Fix: pin every action by full
+      commit SHA, then restrict `allowed_actions`.
 
 ## Governance
 

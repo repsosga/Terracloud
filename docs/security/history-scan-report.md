@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Scan date (UTC) | 2026-12-17T23:56Z |
-| Repository | `repsosga/Terracloud` (private today; made public at L10) |
+| Repository | `repsosga/Terracloud` (public since 2026-12-19 ([section 6](#6-pre-publication-checks-and-publication-2026-12-19))) |
 | Tools | gitleaks 8.30.1 (`gitleaks git`), git 2.43.0, Azure CLI (read-only calls), Python 3 |
 | Evidence | `evidence/history-scan-report-20261217T235621Z/` (ignored by Git, sealed: `SHA256SUMS`, read-only) |
 | Status | Findings only. No history rewrite, push, ref deletion or secret rotation was performed. |
@@ -184,4 +184,80 @@ Proof on the working tree (2026-12-18, branch `chore/l10-history-scan`, before c
 
 Remaining truncated forms, not full values: `b74dd742...` in `docs/security/rules-of-engagement.md`, `8f9e8b9f…` in `docs/security/purple-team-report.md`, `b6c89404-…` in the runbook, and the masked values of this report. They follow the masking convention and identify nothing on their own.
 
-Before changing the visibility to public: merge this change, then re-run `scripts/l10/history-scan.sh` on a new mirror of GitHub and check that the only items left are F2 and the history of F6–F11, as accepted above.
+Before changing the visibility to public: merge this change, then re-run `scripts/l10/history-scan.sh` on a new mirror of GitHub and check that the only items left are F2 and the history of F6–F11, as accepted above. *Update 2026-12-19: done, see [section 6](#6-pre-publication-checks-and-publication-2026-12-19).*
+
+## 6. Pre-publication checks and publication (2026-12-19)
+
+Four evidence folders, ignored by Git and sealed (`sha256sum -c SHA256SUMS` → OK for each, checked on 2026-12-19). Values are masked with the rules at the top of this report.
+
+| Folder | Content |
+|---|---|
+| `evidence/history-scan-report-20261219T043940Z/` (`$E2`) | New history scan, same tools as sections 1–3 |
+| `evidence/prepublication-20261219T043940Z/` (`$P`) | Actions settings, artifacts, logs of every run |
+| `evidence/prepublication-text-20261219T154054Z/` (`$T`) | Texts of PRs and issues |
+| `evidence/publication-20261219T200026Z/` (`$G`) | Settings after publication: read-only `gh api` calls, `$G/settings.txt` |
+
+### 6.1 History scan: nothing new
+
+Re-run on a new mirror of GitHub (`$E2/coverage.txt`, scan 2026-12-19T04:39:45Z, `main` = `ad9794e`): 153 refs, 59 branches, 0 tags, 93 PR refs, 235 commits (144 non-merge, 91 merge), 0 commit reachable only from PR refs, 0 non-empty `--cc` merge.
+
+- gitleaks: 139 commits scanned, merges (182 patch lines) and messages (815 lines): **no leaks found** in all three passes (`$E2/gitleaks-summary.txt`).
+- GUIDs: same values and classifications as on 2026-12-17 (`diff` of the masked value and classification columns of `guids.tsv`: identical).
+- E-mails in metadata: the same three addresses; `f***@epitech.eu` is still in 138 commits, no new commit carries it (F2, F21). E-mails in content: one new row, `n***@github.com` (technical, GitHub web-flow), in `scripts/l10/render.py`.
+- IPv4: seven new rows, all from `scripts/l10/` (`render.py`, `scan-worktree.sh`, PR #93): private (RFC 1918), shared (RFC 6598), documentation (RFC 5737) and unspecified ranges, used by the classifier. The only public address is still `51.116.x.x` (F6, in the history of ADR 0012).
+- Sensitive files: unchanged (`image.auto.tfvars` only, `VERDICT: only image_tag = <40-hex git SHA> in every version`).
+
+No finding was added to section 3.
+
+### 6.2 Logs of the 180 Actions runs
+
+Proof: `$P/04-summary.txt`, `$P/05-notes.txt`, tools in `$P/tools/`.
+
+| Item | Result |
+|---|---|
+| Runs, log files | 180 runs, 380 log files. Run `47900743146` (cancelled) returns HTTP 404 on its logs: it has no job (`total_count 0`), so no log ever existed |
+| gitleaks | 131 findings, rule `generic-api-key` only, **all false positives**: 128 are the 40-hex commit SHA used as the image tag (`git cat-file -t` → `commit`), 3 are the first 33 hex characters of the run's `head_sha` cut in the Trivy table (`$P/05-gitleaks-steps.tsv`); 0 untriaged |
+| GUIDs | 1,003 distinct. Identifying ones (`$P/04-guids-identifying.tsv`): `c9686a16…` (appId of the plan app, a GitHub variable, not a secret), `8f9e8b9f…` (F9), `b6c89404…` (F11), `31d0603c…` (clientId of a user-assigned identity). 998 unresolved by the read-only `az`/`gh` lookups. No subscription ID or tenant ID (both are repository secrets, masked `***` by GitHub) |
+| E-mails | 0 |
+| IPv4 | 123: 118 in Azure service tags, 3 private, 1 documentation, and **1 personal public IP**, `176.191.x.x/32`, in run `39292419959` (*Terraform Dev - Apply*, 2026-10-19), job `terraform-dev`, step `terraform plan`, as a removed `scm_ip_restriction` of the web app |
+
+`$P/05-unknown-public-ip.tsv` is empty because of a tool defect (it skipped the per-job files); the address was located by a targeted pass, recorded in `$P/05-notes.txt`.
+
+**Run 39292419959: logs deleted, deletion verified.** `gh api -i repos/repsosga/Terracloud/actions/runs/39292419959/logs` → `HTTP/2.0 404 Not Found` (`$G/settings.txt`). The run's summary was checked: its only job's check run has an empty output (`gh api repos/repsosga/Terracloud/check-runs/118196215769`: `summary_len 0`, `text_len 0`). Its 2 annotations (Node.js 20 deprecation, runner label) contain no IPv4 address, and the workflow at the run's commit never writes to `GITHUB_STEP_SUMMARY`. Nothing to remove.
+
+### 6.3 Artifacts
+
+0 artifact (`gh api repos/repsosga/Terracloud/actions/artifacts --jq .total_count` → `0`; `$P/03-artifacts.json`, and again in `$G/settings.txt`).
+
+### 6.4 Texts of PRs and issues
+
+Proof: `$T/summary.txt`, `$T/notes.txt`. Scanned: 93 PR titles, 62 PR bodies (31 are empty), 1 issue title and body; 0 issue comment, 0 PR review comment, 0 review, 0 commit comment, 0 release; no wiki (`has_wiki=false`), no discussions. gitleaks: 0 findings. GUIDs 0, e-mails 0, IPv4 7, all **None** (RFC 1918 addresses already in `environments/dev/network.tf`, F16). `$T/above-none.tsv` holds its header only: **nothing above None**. Out of scope of that pass: Projects, labels, milestones, and the edit history of PR and issue texts.
+
+### 6.5 Publication
+
+The visibility reads `private` in `$T/summary.txt` (pass started 2026-12-19T15:40:54Z) and `public` in `$G/settings.txt` (2026-12-19T20:00:26Z):
+
+```bash
+gh api repos/repsosga/Terracloud --jq '{visibility, private}'
+# {"private":false,"visibility":"public"}
+```
+
+The repository events show a PublicEvent at creation (2026-08-15); the date it was made private is not available from the API (`gh api repos/repsosga/Terracloud/events --paginate --jq '.[] | select(.type=="PublicEvent") | .created_at'` → `2026-08-15T21:42:41Z`, equal to the repository's `created_at`).
+
+The owner states that the repository was made private before the first push, and that no branch was deleted and no history was force-pushed since. This statement cannot be proven from the API. It is consistent with the scan: no commit is reachable only from pull request refs, and every ref holds the full history (`evidence/history-roots-20261219T221647Z/roots.txt`, sealed: on a new mirror of GitHub, 152 refs, 235 commits, 0 reachable only from pull request refs, one root commit `18a1a38fc`, an ancestor of every ref by `git merge-base --is-ancestor`).
+
+### 6.6 Settings in place after publication
+
+Each row was read on 2026-12-19T20:00Z (`$G/settings.txt`).
+
+| Setting | Value | Verification command |
+|---|---|---|
+| Approval of workflows from forks | `all_external_contributors` (the endpoint returned HTTP 422 while the repository was private, `$P/02-actions-settings.txt`) | `gh api repos/repsosga/Terracloud/actions/permissions/fork-pr-contributor-approval` |
+| Ruleset `Protect Main` | `active` on `~DEFAULT_BRANCH`, no bypass actor; rules `deletion`, `non_fast_forward`, `pull_request` with `required_approving_review_count: 0`; no `required_status_checks` rule | `gh api repos/repsosga/Terracloud/rulesets/22121972` and `gh api repos/repsosga/Terracloud/rules/branches/main --jq '[.[].type]'` |
+| Environment `Plan reviewer` | `required_reviewers`: one reviewer, the single maintainer (the only collaborator, role `admin`), `prevent_self_review: false`; `branch_policy`: protected branches only; `can_admins_bypass: true` | `gh api repos/repsosga/Terracloud/environments` and `gh api repos/repsosga/Terracloud/collaborators` |
+| Environment `governance` | `branch_policy` only, limited to the branch `main`; no required reviewer; `can_admins_bypass: true` | `gh api repos/repsosga/Terracloud/environments/governance/deployment-branch-policies` |
+| Secret scanning, push protection | both `enabled`; 0 alert | `gh api repos/repsosga/Terracloud --jq .security_and_analysis` and `gh api repos/repsosga/Terracloud/secret-scanning/alerts --jq length` |
+
+Not changed: `allowed_actions: all`, `sha_pinning_required: false` (backlog, CI/CD). The environment `AZURE` still has no protection rule; it is used by no workflow (backlog, *Later phases*). The ruleset was created on 2026-09-02 (`created_at`); the API does not show when each environment rule was added, so only the state at 20:00Z is proven here.
+
+Consequence: a deployment through `Plan reviewer` waits for a human approval that is recorded in the run history, but the only approver is also the only author of the changes (93 PRs, 1 distinct author, `$T/notes.txt`). With one maintainer, this is a deliberate, traced pause, not a four-eyes control. No status check is required, because the three PR workflows filter on paths ([backlog](../backlog.md#cicd)).
