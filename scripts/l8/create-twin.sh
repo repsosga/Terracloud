@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# L8: creates the twin application and service principal (app-lp-tc-l8-twin) with a 24-hour self-signed certificate, and saves their IDs outside the repository.
 set -euo pipefail
 
 # --- Config ---

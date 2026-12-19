@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# L8: copies every direct role assignment of the CI service principal (app-lp-tc-ci) to the twin's principal, same role and scope; conditions are not copied (purple team finding F1).
 set -euo pipefail
 
 KEY_DIR="$HOME/projects/l8-twin"
